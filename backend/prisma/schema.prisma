@@ -31,6 +31,9 @@ model User {
   roles        UserRole[]
   wallet       Wallet?
   store        Store? // satu penjual mengelola tepat satu toko (Level 2)
+  addresses    Address[] // alamat pengiriman pembeli (Level 3)
+  cart         Cart? // keranjang aktif pembeli (Level 3)
+  orders       Order[] // pesanan sebagai pembeli (Level 3)
 
   @@map("users")
 }
@@ -56,15 +59,53 @@ model UserRole {
   @@map("user_roles")
 }
 
-/// Dompet pembeli — placeholder di Level 1 (balance selalu 0), aktif penuh di Level 3.
+/// Dompet pembeli — aktif penuh di Level 3 (saldo, top-up, riwayat transaksi).
 model Wallet {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @unique
-  balance   Int      @default(0) // Rupiah (integer)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  id           Int                 @id @default(autoincrement())
+  userId       Int                 @unique
+  balance      Int                 @default(0) // Rupiah (integer)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt @default(now())
 
   @@map("wallets")
+}
+
+/// Riwayat transaksi dompet. `amount` BERTANDA (positif = masuk, negatif = keluar);
+/// `balanceAfter` = saldo setelah transaksi (untuk tampilan riwayat yang jelas).
+model WalletTransaction {
+  id           Int      @id @default(autoincrement())
+  walletId     Int
+  wallet       Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type         String // TOPUP | PURCHASE | REFUND (Level 6)
+  amount       Int // Rupiah bertanda
+  balanceAfter Int
+  description  String?
+  orderId      Int? // referensi pesanan bila terkait (PURCHASE/REFUND)
+  createdAt    DateTime @default(now())
+
+  @@index([walletId])
+  @@map("wallet_transactions")
+}
+
+/// Alamat pengiriman milik pembeli (Level 3).
+model Address {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String // mis. "Rumah", "Kantor"
+  recipientName String
+  phone         String
+  fullAddress   String
+  city          String
+  postalCode    String?
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@map("addresses")
 }
 
 /// Ulasan APLIKASI publik (tentang pengalaman memakai situs, BUKAN produk/pesanan).
@@ -88,6 +129,8 @@ model Store {
   ownerId     Int       @unique
   owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   products    Product[]
+  carts       Cart[] // keranjang yang sedang berisi produk toko ini (Level 3)
+  orders      Order[] // pesanan masuk untuk toko ini (Level 3)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -104,12 +147,100 @@ model Product {
   stock       Int      @default(0) // tidak boleh negatif (dijaga di service + checkout Level 3)
   imageColor  String? // warna placeholder thumbnail (opsional)
   storeId     Int
-  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
   @@index([storeId])
   @@map("products")
+}
+
+/// Keranjang belanja pembeli (Level 3). SATU keranjang per pembeli (userId @unique).
+/// PEMBAYARAN SATU TOKO: `storeId` menandai toko aktif keranjang; menambah produk dari
+/// toko berbeda ditolak hingga keranjang dikosongkan (lihat cart.service).
+model Cart {
+  id        Int        @id @default(autoincrement())
+  userId    Int        @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId   Int? // toko aktif keranjang (null bila keranjang kosong)
+  store     Store?     @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+
+  @@map("carts")
+}
+
+/// Baris item keranjang. Unik per (cart, product).
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  cartId    Int
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  @@unique([cartId, productId])
+  @@map("cart_items")
+}
+
+/// Pesanan SATU TOKO (Level 3). Menyimpan rincian biaya: subtotal, ongkir, PPN 12%, total.
+/// Status awal = "Sedang Dikemas"; riwayat status disimpan di OrderStatusHistory.
+model Order {
+  id             Int                  @id @default(autoincrement())
+  buyerId        Int
+  buyer          User                 @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  storeId        Int
+  store          Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  status         String // status BAKU (lihat constants/orders.js)
+  subtotal       Int
+  shippingMethod String // Instan | Hari Berikutnya | Reguler
+  shippingCost   Int
+  tax            Int // PPN 12% dari subtotal
+  total          Int // subtotal + shippingCost + tax
+  // Snapshot alamat penerima saat checkout (tidak ikut berubah bila alamat diedit).
+  recipientName  String
+  phone          String
+  shippingAddress String
+  items          OrderItem[]
+  statusHistory  OrderStatusHistory[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@index([buyerId])
+  @@index([storeId])
+  @@map("orders")
+}
+
+/// Baris item pesanan dengan SNAPSHOT nama & harga (tahan terhadap perubahan/penghapusan produk).
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   Int? // null bila produk dihapus kemudian
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String // snapshot
+  price       Int // snapshot harga satuan
+  quantity    Int
+  subtotal    Int // price * quantity
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Riwayat perubahan status pesanan + stempel waktu (audit trail siklus hidup pesanan).
+model OrderStatusHistory {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@map("order_status_history")
 }
 
 /// Penyimpanan sesi (dipakai oleh @quixo3/prisma-session-store) agar sesi bertahan

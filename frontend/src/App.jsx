@@ -6,6 +6,7 @@ import ScrollManager from './components/ScrollManager.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
+import StorePage from './pages/StorePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import DashboardHome from './pages/DashboardHome.jsx';
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/produk" element={<ProductsPage />} />
           <Route path="/produk/:id" element={<ProductDetailPage />} />
+          <Route path="/toko/:id" element={<StorePage />} />
           <Route path="/masuk" element={<LoginPage />} />
           <Route path="/daftar" element={<RegisterPage />} />
 

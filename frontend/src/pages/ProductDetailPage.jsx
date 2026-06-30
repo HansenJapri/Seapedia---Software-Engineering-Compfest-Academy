@@ -82,7 +82,7 @@ export default function ProductDetailPage() {
 
         <div className="flex flex-col">
           <Link
-            to="/produk"
+            to={product.store ? `/toko/${product.store.id}` : '/produk'}
             className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-700 hover:bg-brand-100"
           >
             <Store className="h-4 w-4" />
@@ -130,14 +130,21 @@ export default function ProductDetailPage() {
           {/* Info toko */}
           <Card className="mt-6 p-5">
             <h2 className="text-sm font-semibold text-slate-900">Tentang toko</h2>
-            <div className="mt-3 flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
-                <Store className="h-6 w-6" />
-              </span>
-              <div>
-                <p className="font-semibold text-slate-900">{product.store?.name}</p>
-                <p className="text-sm text-slate-500">Penjual di marketplace SEAPEDIA</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                  <Store className="h-6 w-6" />
+                </span>
+                <div>
+                  <p className="font-semibold text-slate-900">{product.store?.name}</p>
+                  <p className="text-sm text-slate-500">Penjual di marketplace SEAPEDIA</p>
+                </div>
               </div>
+              {product.store && (
+                <Button to={`/toko/${product.store.id}`} variant="outline" size="sm">
+                  Kunjungi toko
+                </Button>
+              )}
             </div>
           </Card>
         </div>

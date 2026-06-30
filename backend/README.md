@@ -1,10 +1,11 @@
-# SEAPEDIA — Backend (Level 1 + 2 + 3)
+# SEAPEDIA — Backend (Level 1–4)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
 
 - **Level 1:** pasar publik, otentikasi + kesadaran peran (peran aktif), ulasan aplikasi publik.
 - **Level 2:** **toko & produk penjual (CRUD)**, katalog publik berbasis **database**, endpoint toko publik. Operasi penjual memerlukan **peran aktif "Penjual"**.
 - **Level 3:** **dompet + top-up + riwayat transaksi**, **manajemen alamat**, **keranjang satu toko**, **checkout** (subtotal + ongkir per metode + **PPN 12%** + total, pengurangan stok aman), **pesanan + riwayat status berstempel waktu**, daftar pesanan masuk penjual. Operasi pembeli memerlukan **peran aktif "Pembeli"**.
+- **Level 4:** **Voucher & Promosi** (kedaluwarsa + kuota), **diskon di checkout** (dipotong **sebelum PPN**), endpoint **admin** buat/lihat diskon, penjual **memproses pesanan** (Sedang Dikemas → Menunggu Pengirim), **laporan** pengeluaran pembeli & pendapatan penjual.
 
 ## Tech Stack
 
@@ -131,6 +132,21 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 > `balance >= total` (tolak bila kurang). Pesanan, item (snapshot harga), riwayat status, dan
 > transaksi dompet dibuat atomik; keranjang dikosongkan. Pesanan milik user lain → **404** (anti-IDOR).
 
+### Level 4 — Diskon, Pemrosesan Pesanan, Laporan
+
+| Method | Endpoint | Akses | Keterangan |
+|--------|----------|-------|------------|
+| GET | `/api/discounts` | Publik | Voucher & promo yang masih berlaku |
+| GET/POST | `/api/admin/vouchers` | **Admin** | Lihat / buat voucher (kedaluwarsa + kuota) |
+| GET/POST | `/api/admin/promos` | **Admin** | Lihat / buat promo (kedaluwarsa) |
+| POST | `/api/buyer/checkout/preview` · `/orders` | Peran aktif **Pembeli** | Terima `voucherCode` & `promoCode` opsional |
+| POST | `/api/seller/orders/:id/process` | Peran aktif **Penjual** | Sedang Dikemas → Menunggu Pengirim (pemilik) |
+| GET | `/api/seller/report` | Peran aktif **Penjual** | Laporan pendapatan |
+| GET | `/api/buyer/report` | Peran aktif **Pembeli** | Laporan pengeluaran |
+
+> Endpoint `/api/admin/*` menolak **403** bila bukan akun Admin. Memproses pesanan milik toko lain
+> → **404** (anti-IDOR); pemrosesan hanya valid dari status "Sedang Dikemas".
+
 ## Keputusan Desain (didokumentasikan)
 
 - **Admin sebagai akun terpisah** (`User.isAdmin`), di luar pool multi-peran non-admin. Pemilihan peran aktif hanya untuk Pembeli/Penjual/Pengemudi.
@@ -140,7 +156,18 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 - **Katalog produk** kini bersumber dari tabel `products` (Level 2). Kontrak endpoint publik tidak berubah dari Level 1 (prinsip Open/Closed) sehingga frontend katalog tetap kompatibel.
 - **Satu penjual satu toko** (`Store.ownerId @unique`) dan **nama toko unik** (`Store.name @unique`) ditegakkan di DB + validasi backend. Pemilihan model ini didokumentasikan; dapat diperluas ke banyak toko per penjual bila dibutuhkan.
 - **Pembayaran satu toko (Level 3):** satu keranjang (`Cart.userId @unique`) menyimpan `storeId` toko aktif; menambah produk dari toko berbeda ditolak **409** sampai keranjang dikosongkan. Tampak di UI & ditegakkan di backend.
-- **PPN 12% (Level 3):** PPN dihitung dari **subtotal barang** (belum termasuk ongkir). `total = subtotal + ongkir + PPN`. **Posisi diskon relatif terhadap PPN** akan diperkenalkan & didokumentasikan di Level 4. Lihat `src/constants/orders.js`.
+- **PPN 12% & posisi diskon (Level 3–4):** urutan perhitungan **konsisten & terdokumentasi** —
+  `taxableBase = subtotal − diskon` → `PPN = 12% × taxableBase` → `total = taxableBase + ongkir + PPN`.
+  Artinya **diskon dipotong dari subtotal SEBELUM PPN** (PPN dihitung atas nilai setelah diskon, di luar ongkir). Lihat `src/constants/orders.js` (`computeOrderTotals`).
+- **Voucher vs Promosi (Level 4):** **Voucher** = kedaluwarsa **+ kuota pemakaian** (`maxUses`/`usedCount`);
+  **Promosi** = kedaluwarsa **saja** (tanpa batas pemakaian). Keduanya bertipe `PERCENT` (dengan `maxDiscount` opsional) atau `FIXED`.
+- **Aturan kombinasi diskon (Level 4):** boleh memakai **paling banyak satu voucher + satu promo**. Tiap
+  diskon dihitung dari **subtotal asli** lalu **dijumlahkan**; total diskon dibatasi maksimum sebesar subtotal.
+  Voucher/promo yang kedaluwarsa, nonaktif, habis kuota, atau di bawah `minSpend` **ditolak**. Kuota voucher
+  dinaikkan secara atomik saat checkout (kondisi `usedCount < maxUses`).
+- **Pendapatan & pengeluaran (Level 4):** pendapatan penjual = `Σ(subtotal − diskon)` pesanan **bukan
+  Dikembalikan** (ongkir = bagian pengiriman, PPN = pajak, keduanya bukan pendapatan penjual); pengeluaran
+  pembeli = `Σ total` pesanan bukan Dikembalikan.
 - **Ongkos kirim (flat, terdokumentasi):** Instan Rp20.000 · Hari Berikutnya Rp12.000 · Reguler Rp8.000. SLA per metode (untuk refund otomatis) ditetapkan di Level 6.
 - **Status pesanan baku** (tidak diterjemahkan/diubah): `Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan`. Status awal setelah checkout = **Sedang Dikemas**; setiap perubahan dicatat di `OrderStatusHistory` (berstempel waktu).
 - **Uang = Integer Rupiah** di seluruh perhitungan (dompet, harga, ongkir, PPN, total) → bebas galat floating point.
@@ -162,15 +189,16 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 backend/
 ├─ prisma/
 │  ├─ schema.prisma      # users, roles, user_roles, wallets(+transactions), addresses, stores,
-│  │                     #   products, carts(+items), orders(+items, +status_history), app_reviews, sessions
-│  └─ seed.js            # peran + akun demo + toko & produk + dompet/alamat pembeli + ulasan
+│  │                     #   products, carts(+items), orders(+items, +status_history),
+│  │                     #   vouchers, promos, app_reviews, sessions
+│  └─ seed.js            # peran + akun demo + toko & produk + dompet/alamat + voucher/promo + ulasan
 └─ src/
    ├─ config/            # env, prisma (singleton), session
    ├─ middlewares/       # auth (peran aktif), error, validate
    ├─ utils/             # password (bcrypt), sanitize (escape XSS), ApiError
-   ├─ constants/         # orders (status baku, metode kirim, PPN 12%, hitung total)
-   ├─ validators/        # skema Zod (auth, review, store, product, wallet, address, cart, checkout)
-   ├─ modules/           # auth | users | roles | products | stores | seller | buyer | reviews  (routes → controller → service)
+   ├─ constants/         # orders (status baku, metode kirim, PPN 12%, hitung total + diskon)
+   ├─ validators/        # skema Zod (auth, review, store, product, wallet, address, cart, checkout, discount)
+   ├─ modules/           # auth | users | roles | products | stores | seller | buyer | discounts | admin | reviews
    ├─ docs/openapi.js    # spesifikasi Swagger
    ├─ routes/index.js    # mount /api/*
    ├─ app.js             # perakitan Express
@@ -181,4 +209,5 @@ backend/
 
 **Level 1:** ✅ Otentikasi + peran aktif (server-side) · ✅ Katalog publik · ✅ Ulasan aman · ✅ Swagger.
 **Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik.
-**Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual · ✅ Swagger diperbarui.
+**Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual.
+**Level 4:** ✅ Voucher & Promo (kedaluwarsa/kuota) · ✅ Diskon di checkout (sebelum PPN) · ✅ Endpoint admin buat/lihat · ✅ Penjual proses pesanan (Sedang Dikemas → Menunggu Pengirim) · ✅ Laporan pembeli & penjual · ✅ Swagger diperbarui.

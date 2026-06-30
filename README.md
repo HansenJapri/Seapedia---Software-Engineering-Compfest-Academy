@@ -6,10 +6,11 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 3 selesai (backend + frontend).**
+> **Status saat ini: Level 4 selesai (backend + frontend).**
 > Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
 > Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
 > Level 3: dompet pembeli + top-up, alamat, keranjang satu toko, checkout (PPN 12%), pesanan + timeline status.
+> Level 4: voucher & promosi (diskon di checkout, sebelum PPN), penjual memproses pesanan, laporan pembeli & penjual.
 
 ---
 
@@ -165,6 +166,31 @@ ringkasan **subtotal + ongkir + PPN 12% + total**; tombol **tambah ke keranjang*
   harga) + riwayat status + transaksi dompet dibuat atomik, keranjang dikosongkan.
 - **Status awal pesanan = `Sedang Dikemas`**; tiap perubahan status tercatat berstempel waktu.
 
+## Cakupan Level 4 — Diskon & Pemrosesan Pesanan
+
+**Backend:** model **Voucher** & **Promosi**; endpoint **admin** `POST/GET /api/admin/vouchers|promos`;
+daftar publik `GET /api/discounts`; checkout menerima `voucherCode`/`promoCode`; penjual memproses
+pesanan `POST /api/seller/orders/:id/process`; laporan `GET /api/buyer/report` & `GET /api/seller/report`.
+
+**Frontend:** input **voucher/promo** + daftar kode tersedia di **Checkout** (efek diskon langsung di
+ringkasan); baris **Diskon** di rincian biaya & detail pesanan; tombol **Proses pesanan** di detail
+pesanan penjual (timeline diperbarui di Pembeli & Penjual); kartu **laporan** pengeluaran (Pembeli) &
+pendapatan (Penjual); halaman **Admin → Voucher & Promo** (buat + daftar).
+
+### Aturan diskon yang didokumentasikan (Level 4)
+
+- **Voucher vs Promosi:** Voucher punya **kedaluwarsa + kuota pemakaian**; Promosi punya **kedaluwarsa saja**.
+  Tipe diskon `PERCENT` (opsional `maxDiscount`) atau `FIXED`.
+- **Posisi diskon vs PPN (konsisten):** diskon dipotong dari **subtotal sebelum PPN** →
+  `PPN = 12% × (subtotal − diskon)`, lalu `total = (subtotal − diskon) + ongkir + PPN`.
+- **Kombinasi:** paling banyak **1 voucher + 1 promo**; tiap diskon dihitung dari subtotal asli lalu
+  dijumlahkan; total diskon dibatasi maksimum sebesar subtotal. Kode kedaluwarsa/habis/nonaktif/di bawah
+  `minSpend` **ditolak**.
+- **Kode demo (seed):** Voucher `HEMAT10` (10%, min Rp100rb, maks Rp50rb), `POTONG25K` (−Rp25rb, min Rp150rb);
+  Promo `PROMO5` (5%), `NEWUSER20K` (−Rp20rb, min Rp100rb). Admin dapat membuat kode baru via UI.
+- **Pemrosesan pesanan:** penjual memindahkan **Sedang Dikemas → Menunggu Pengirim** (hanya pemilik, hanya
+  dari status tersebut); pesanan baru tersedia bagi Pengemudi setelah ini (Level 5).
+
 ---
 
 ## Aturan bisnis inti (lintas level)
@@ -236,6 +262,18 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 15. **Pesanan**: lihat daftar & detail + **timeline status berstempel waktu**. Sebagai penjual pemilik
     toko, lihat pesanan tersebut di **Pesanan masuk**. Pesanan milik pembeli lain → **404**.
 
+**Level 4 (Diskon & Pemrosesan):**
+
+16. **Admin** (`admin`/`Admin123!`) → **Dashboard → Kelola diskon**: buat voucher/promo, lihat daftar
+    (kedaluwarsa, kuota). Non-admin yang menembus `/api/admin/*` → **403**.
+17. **Checkout** (Pembeli): masukkan/klik kode `HEMAT10` dan/atau `PROMO5` → ringkasan menampilkan baris
+    **Diskon** dan **PPN 12%** dihitung dari subtotal setelah diskon. Kode invalid/kedaluwarsa/min-belanja
+    kurang → ditolak dengan pesan jelas. Kuota voucher berkurang setiap pemakaian.
+18. **Penjual**: buka pesanan masuk berstatus *Sedang Dikemas* → **Proses pesanan** → status jadi
+    *Menunggu Pengirim*; timeline terbarui di sisi Pembeli & Penjual. Memproses pesanan toko lain → **404**.
+19. **Laporan**: Dashboard Pembeli menampilkan **total pengeluaran**; Dashboard Penjual menampilkan
+    **pendapatan** (subtotal − diskon), penjualan kotor, & jumlah pesanan.
+
 ---
 
 ## Struktur repositori
@@ -244,15 +282,15 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 seapedia/
 ├─ backend/          API Express + Prisma + SQLite
 │  ├─ prisma/        schema.prisma, seed.js, migrations/
-│  └─ src/           config, constants, middlewares, validators,
-│  │                 modules (auth/users/roles/products/stores/seller/buyer/reviews), docs (Swagger)
+│  └─ src/           config, constants, middlewares, validators, modules
+│  │                 (auth/users/roles/products/stores/seller/buyer/discounts/admin/reviews), docs (Swagger)
 ├─ frontend/         Aplikasi React + Vite + Tailwind
 │  └─ src/
-│     ├─ components/ ui/, layout/ (Navbar+keranjang), reviews/, seller/, buyer/, orders/, guard & modal
+│     ├─ components/ ui/, layout/ (Navbar+keranjang), reviews/, seller/, buyer/, orders/, admin/, guard & modal
 │     ├─ context/    AuthContext (sesi & peran aktif), CartContext (badge keranjang)
 │     ├─ lib/        api (fetch+cookie), format (Rupiah), orders (status), roles, cn
-│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout,
-│                    Dashboard + dashboards/ (buyer: dompet/alamat/pesanan, seller: pesanan)
+│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout, Dashboard +
+│                    dashboards/ (buyer: dompet/alamat/pesanan, seller: pesanan, admin: diskon)
 └─ docs/             Spesifikasi & dokumen desain
 ```
 

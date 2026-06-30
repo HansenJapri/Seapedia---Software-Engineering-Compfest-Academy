@@ -7,7 +7,7 @@ import { Check } from '../../components/ui/Icons.jsx';
  * Kerangka dashboard peran (placeholder Level 1). Menampilkan header peran, deskripsi,
  * dan daftar fitur yang akan datang per level — agar struktur sudah jelas sejak awal.
  */
-export default function DashboardShell({ role, tone, icon: Icon, intro, features }) {
+export default function DashboardShell({ role, tone, icon: Icon, intro, features, children }) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <nav className="mb-5 text-sm text-slate-500">
@@ -55,6 +55,7 @@ export default function DashboardShell({ role, tone, icon: Icon, intro, features
           ))}
         </ul>
       </Card>
+      {children}
     </div>
   );
 }

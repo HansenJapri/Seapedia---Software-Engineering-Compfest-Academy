@@ -22,6 +22,7 @@ import SellerOrdersPage from './pages/dashboards/seller/SellerOrdersPage.jsx';
 import SellerOrderDetailPage from './pages/dashboards/seller/SellerOrderDetailPage.jsx';
 import DriverDashboard from './pages/dashboards/DriverDashboard.jsx';
 import AdminDashboard from './pages/dashboards/AdminDashboard.jsx';
+import AdminDiscountsPage from './pages/dashboards/admin/AdminDiscountsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -142,6 +143,14 @@ export default function App() {
             element={
               <ProtectedRoute admin>
                 <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin/diskon"
+            element={
+              <ProtectedRoute admin>
+                <AdminDiscountsPage />
               </ProtectedRoute>
             }
           />

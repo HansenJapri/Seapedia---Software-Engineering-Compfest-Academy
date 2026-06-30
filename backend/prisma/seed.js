@@ -67,8 +67,38 @@ async function upsertStoreWithProducts({ ownerUsername, name, description, produ
   }
 }
 
+/** Memberi saldo awal + satu alamat default untuk akun pembeli demo (Level 3). Idempoten. */
+async function seedBuyerWalletAndAddress(username, topupAmount, address) {
+  const user = await prisma.user.findUnique({ where: { username } });
+  if (!user) return;
+
+  const wallet = await prisma.wallet.upsert({
+    where: { userId: user.id },
+    update: {},
+    create: { userId: user.id, balance: 0 },
+  });
+  const txCount = await prisma.walletTransaction.count({ where: { walletId: wallet.id } });
+  if (txCount === 0 && topupAmount > 0) {
+    const updated = await prisma.wallet.update({ where: { id: wallet.id }, data: { balance: topupAmount } });
+    await prisma.walletTransaction.create({
+      data: {
+        walletId: wallet.id,
+        type: 'TOPUP',
+        amount: topupAmount,
+        balanceAfter: updated.balance,
+        description: 'Saldo awal demo (simulasi top-up)',
+      },
+    });
+  }
+
+  const addrCount = await prisma.address.count({ where: { userId: user.id } });
+  if (addrCount === 0 && address) {
+    await prisma.address.create({ data: { userId: user.id, ...address, isDefault: true } });
+  }
+}
+
 async function main() {
-  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2)...');
+  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2 + 3)...');
 
   // 1) Master peran non-admin.
   for (const name of NON_ADMIN_ROLES) {
@@ -139,6 +169,24 @@ async function main() {
       { name: 'Matras Yoga Anti Slip', description: 'Matras yoga tebal 6mm, permukaan anti selip.', price: 145000, stock: 25, imageColor: '#2da44e' },
       { name: 'Botol Minum Stainless 1L', description: 'Botol minum stainless steel menjaga suhu hingga 12 jam.', price: 99000, stock: 88, imageColor: '#bf3989' },
     ],
+  });
+
+  // 5b) Dompet & alamat awal pembeli (Level 3) — agar checkout bisa langsung didemokan.
+  await seedBuyerWalletAndAddress('pembeli', 1_000_000, {
+    label: 'Rumah',
+    recipientName: 'Budi Pembeli',
+    phone: '081234567890',
+    fullAddress: 'Jl. Melati No. 10, RT 03/RW 05, Kel. Mawar, Kec. Kebon',
+    city: 'Jakarta Selatan',
+    postalCode: '12140',
+  });
+  await seedBuyerWalletAndAddress('multirole', 500_000, {
+    label: 'Rumah',
+    recipientName: 'Rina Serbabisa',
+    phone: '081298765432',
+    fullAddress: 'Jl. Anggrek No. 5, Kel. Sukajadi',
+    city: 'Bandung',
+    postalCode: '40115',
   });
 
   // 6) Ulasan aplikasi contoh.

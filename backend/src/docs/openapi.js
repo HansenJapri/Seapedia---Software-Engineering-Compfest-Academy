@@ -11,15 +11,15 @@ module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'SEAPEDIA API',
-    version: '1.1.0-level2',
+    version: '1.2.0-level3',
     description:
-      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). Level 1: pasar publik, otentikasi & peran aktif, ulasan aplikasi. Level 2: toko & produk penjual (CRUD), katalog publik berbasis database. Otorisasi berbasis sesi cookie (httpOnly); endpoint Penjual butuh PERAN AKTIF "Penjual".',
+      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1: pasar publik, auth & peran aktif, ulasan. L2: toko & produk penjual, katalog DB. L3: dompet & top-up, alamat, keranjang SATU TOKO, checkout (PPN 12%, pengurangan stok aman), pesanan + riwayat status. Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual butuh PERAN AKTIF terkait.',
   },
   servers: [{ url: `http://localhost:${env.port}`, description: 'Local development' }],
   tags: [
     { name: 'Meta' }, { name: 'Auth' }, { name: 'Users' },
     { name: 'Products (Public)' }, { name: 'Stores (Public)' },
-    { name: 'Seller' }, { name: 'Reviews (Public)' },
+    { name: 'Seller' }, { name: 'Buyer' }, { name: 'Reviews (Public)' },
   ],
   paths: {
     '/api/health': { get: { tags: ['Meta'], summary: 'Health check', responses: { 200: ok('OK') } } },
@@ -73,6 +73,70 @@ module.exports = {
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: ok('Produk dihapus'), 403: ok('Bukan Penjual'), 404: ok('Bukan milik Anda / tidak ada') },
       },
+    },
+    '/api/seller/orders': { get: { tags: ['Seller'], summary: 'Daftar pesanan masuk untuk toko penjual', responses: { 200: ok('Pesanan masuk'), 403: ok('Bukan Penjual') } } },
+    '/api/seller/orders/{id}': {
+      get: {
+        tags: ['Seller'], summary: 'Detail pesanan masuk (milik toko sendiri)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: ok('Detail pesanan'), 403: ok('Bukan Penjual'), 404: ok('Bukan pesanan toko Anda') },
+      },
+    },
+
+    '/api/shipping-methods': { get: { tags: ['Meta'], summary: 'Metode pengiriman + tarif + tax rate', responses: { 200: ok('Daftar metode') } } },
+
+    '/api/buyer/wallet': { get: { tags: ['Buyer'], summary: 'Saldo & riwayat transaksi dompet (peran aktif Pembeli)', responses: { 200: ok('Dompet'), 403: ok('Bukan Pembeli') } } },
+    '/api/buyer/wallet/topup': {
+      post: {
+        tags: ['Buyer'], summary: 'Top-up saldo (simulasi)',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/TopUp' }, example: { amount: 100000 } } } },
+        responses: { 201: ok('Saldo bertambah'), 400: ok('Validasi'), 403: ok('Bukan Pembeli') },
+      },
+    },
+    '/api/buyer/addresses': {
+      get: { tags: ['Buyer'], summary: 'Daftar alamat', responses: { 200: ok('Alamat'), 403: ok('Bukan Pembeli') } },
+      post: {
+        tags: ['Buyer'], summary: 'Tambah alamat',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CreateAddress' } } } },
+        responses: { 201: ok('Alamat dibuat'), 400: ok('Validasi') },
+      },
+    },
+    '/api/buyer/addresses/{id}': {
+      patch: { tags: ['Buyer'], summary: 'Perbarui alamat sendiri', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Diperbarui'), 404: ok('Bukan milik Anda') } },
+      delete: { tags: ['Buyer'], summary: 'Hapus alamat sendiri', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Dihapus'), 404: ok('Bukan milik Anda') } },
+    },
+    '/api/buyer/cart': {
+      get: { tags: ['Buyer'], summary: 'Ringkasan keranjang', responses: { 200: ok('Keranjang') } },
+      delete: { tags: ['Buyer'], summary: 'Kosongkan keranjang', responses: { 200: ok('Dikosongkan') } },
+    },
+    '/api/buyer/cart/items': {
+      post: {
+        tags: ['Buyer'], summary: 'Tambah item (SATU TOKO — tolak 409 bila beda toko)',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/AddCartItem' }, example: { productId: 1, quantity: 2 } } } },
+        responses: { 201: ok('Ditambahkan'), 400: ok('Stok kurang'), 409: ok('Beda toko — kosongkan keranjang') },
+      },
+    },
+    '/api/buyer/cart/items/{productId}': {
+      patch: { tags: ['Buyer'], summary: 'Ubah jumlah item', parameters: [{ name: 'productId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Diperbarui'), 400: ok('Stok kurang') } },
+      delete: { tags: ['Buyer'], summary: 'Hapus item', parameters: [{ name: 'productId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Dihapus') } },
+    },
+    '/api/buyer/checkout/preview': {
+      post: {
+        tags: ['Buyer'], summary: 'Ringkasan biaya (subtotal/ongkir/PPN 12%/total) tanpa membuat pesanan',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Checkout' }, example: { shippingMethod: 'Reguler', addressId: 1 } } } },
+        responses: { 200: ok('Ringkasan'), 400: ok('Keranjang kosong / metode salah') },
+      },
+    },
+    '/api/buyer/orders': {
+      get: { tags: ['Buyer'], summary: 'Riwayat pesanan pembeli', responses: { 200: ok('Daftar pesanan') } },
+      post: {
+        tags: ['Buyer'], summary: 'Checkout — buat pesanan satu toko (status awal Sedang Dikemas)',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Checkout' }, example: { shippingMethod: 'Reguler', addressId: 1 } } } },
+        responses: { 201: ok('Pesanan dibuat'), 400: ok('Saldo kurang / stok kurang / keranjang kosong') },
+      },
+    },
+    '/api/buyer/orders/{id}': {
+      get: { tags: ['Buyer'], summary: 'Detail pesanan + riwayat status (milik sendiri)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Detail'), 404: ok('Bukan pesanan Anda') } },
     },
     '/api/reviews': {
       get: { tags: ['Reviews (Public)'], summary: 'Daftar ulasan aplikasi', responses: { 200: ok('Daftar ulasan') } },
@@ -164,6 +228,29 @@ module.exports = {
           price: { type: 'integer', minimum: 0 },
           stock: { type: 'integer', minimum: 0 },
           imageColor: { type: 'string', example: '#2563eb' },
+        },
+      },
+      TopUp: {
+        type: 'object', required: ['amount'],
+        properties: { amount: { type: 'integer', minimum: 1000, description: 'Rupiah (integer)' } },
+      },
+      CreateAddress: {
+        type: 'object', required: ['label', 'recipientName', 'phone', 'fullAddress', 'city'],
+        properties: {
+          label: { type: 'string' }, recipientName: { type: 'string' }, phone: { type: 'string' },
+          fullAddress: { type: 'string' }, city: { type: 'string' }, postalCode: { type: 'string' },
+          isDefault: { type: 'boolean' },
+        },
+      },
+      AddCartItem: {
+        type: 'object', required: ['productId'],
+        properties: { productId: { type: 'integer' }, quantity: { type: 'integer', minimum: 1, default: 1 } },
+      },
+      Checkout: {
+        type: 'object', required: ['shippingMethod', 'addressId'],
+        properties: {
+          shippingMethod: { type: 'string', enum: ['Instan', 'Hari Berikutnya', 'Reguler'] },
+          addressId: { type: 'integer' },
         },
       },
     },

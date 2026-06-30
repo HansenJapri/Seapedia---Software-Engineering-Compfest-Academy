@@ -100,7 +100,10 @@ export default function SellerDashboard() {
                     Dibuat {formatDate(store.createdAt)} · {products.length} produk
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" to="/dashboard/penjual/pesanan">
+                    Pesanan masuk
+                  </Button>
                   <Button variant="outline" size="sm" to={`/toko/${store.id}`}>
                     Lihat publik
                   </Button>

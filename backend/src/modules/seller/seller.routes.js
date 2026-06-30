@@ -23,8 +23,13 @@ router.post('/products', validateBody(createProductSchema), ctrl.createProduct);
 router.patch('/products/:id', validateBody(updateProductSchema), ctrl.updateProduct);
 router.delete('/products/:id', ctrl.deleteProduct);
 
-// Pesanan masuk untuk toko penjual (Level 3 — read-only; pemrosesan status di Level 4).
+// Laporan pendapatan penjual (Level 4).
+router.get('/report', ctrl.revenueReport);
+
+// Pesanan masuk untuk toko penjual.
 router.get('/orders', ctrl.listOrders);
 router.get('/orders/:id', ctrl.getOrder);
+// Proses pesanan (Level 4): Sedang Dikemas -> Menunggu Pengirim.
+router.post('/orders/:id/process', ctrl.processOrder);
 
 module.exports = router;

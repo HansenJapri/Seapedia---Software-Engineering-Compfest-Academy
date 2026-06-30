@@ -8,6 +8,7 @@
 const prisma = require('../../config/prisma');
 const ApiError = require('../../utils/ApiError');
 const { toOrderDto } = require('../buyer/order.service');
+const { ORDER_STATUS } = require('../../constants/orders');
 
 // Pesanan masuk untuk penjual menyertakan info pembeli + riwayat status.
 const SELLER_ORDER_INCLUDE = {
@@ -172,6 +173,68 @@ async function getIncomingOrderDetail(userId, orderId) {
   return toOrderDto(order, { includeBuyer: true });
 }
 
+/**
+ * Penjual MEMPROSES pesanan (Level 4): Sedang Dikemas -> Menunggu Pengirim.
+ * Hanya pemilik toko; hanya valid dari status "Sedang Dikemas". Mencatat riwayat status.
+ * Setelah ini pesanan baru tersedia bagi Pengemudi (Level 5).
+ */
+async function processOrder(userId, orderId) {
+  const id = Number(orderId);
+  if (!Number.isInteger(id)) throw ApiError.notFound('Pesanan tidak ditemukan.');
+
+  const order = await prisma.order.findFirst({ where: { id, store: { ownerId: userId } } });
+  if (!order) throw ApiError.notFound('Pesanan tidak ditemukan.');
+  if (order.status !== ORDER_STATUS.PACKING) {
+    throw ApiError.badRequest(`Pesanan tidak dapat diproses dari status "${order.status}".`);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({ where: { id: order.id }, data: { status: ORDER_STATUS.WAITING_COURIER } });
+    await tx.orderStatusHistory.create({
+      data: { orderId: order.id, status: ORDER_STATUS.WAITING_COURIER, note: 'Pesanan dikemas penjual; menunggu pengirim.' },
+    });
+  });
+
+  return getIncomingOrderDetail(userId, order.id);
+}
+
+/**
+ * Laporan pendapatan penjual (Level 4).
+ * Pendapatan = (subtotal - diskon) dari pesanan yang BUKAN "Dikembalikan".
+ * Ongkir (bagian pengiriman) & PPN (pajak) tidak dihitung sebagai pendapatan penjual.
+ */
+async function getRevenueReport(userId) {
+  const store = await prisma.store.findUnique({ where: { ownerId: userId } });
+  if (!store) return { store: null, totalRevenue: 0, orderCount: 0, byStatus: {}, grossSales: 0, totalDiscount: 0 };
+
+  const orders = await prisma.order.findMany({ where: { storeId: store.id } });
+  const byStatus = {};
+  let totalRevenue = 0;
+  let grossSales = 0;
+  let totalDiscount = 0;
+  let countedOrders = 0;
+
+  for (const o of orders) {
+    byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    if (o.status !== ORDER_STATUS.RETURNED) {
+      totalRevenue += o.subtotal - o.discount;
+      grossSales += o.subtotal;
+      totalDiscount += o.discount;
+      countedOrders += 1;
+    }
+  }
+
+  return {
+    store: { id: store.id, name: store.name },
+    totalRevenue,
+    grossSales,
+    totalDiscount,
+    orderCount: countedOrders,
+    totalOrders: orders.length,
+    byStatus,
+  };
+}
+
 module.exports = {
   getMyStore,
   createStore,
@@ -182,4 +245,6 @@ module.exports = {
   deleteProduct,
   getIncomingOrders,
   getIncomingOrderDetail,
+  processOrder,
+  getRevenueReport,
 };

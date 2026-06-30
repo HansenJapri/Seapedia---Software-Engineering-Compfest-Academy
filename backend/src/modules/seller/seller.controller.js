@@ -85,6 +85,24 @@ async function getOrder(req, res, next) {
   }
 }
 
+async function processOrder(req, res, next) {
+  try {
+    const data = await sellerService.processOrder(req.currentUser.id, req.params.id);
+    res.json({ success: true, message: 'Pesanan diproses: Menunggu Pengirim.', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function revenueReport(req, res, next) {
+  try {
+    const data = await sellerService.getRevenueReport(req.currentUser.id);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getStore,
   createStore,
@@ -95,4 +113,6 @@ module.exports = {
   deleteProduct,
   listOrders,
   getOrder,
+  processOrder,
+  revenueReport,
 };

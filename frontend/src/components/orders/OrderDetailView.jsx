@@ -52,11 +52,15 @@ export default function OrderDetailView({ order, perspective = 'buyer', actionSl
           <div className="mt-4 border-t border-slate-100 pt-4">
             <CostBreakdown
               subtotal={order.subtotal}
+              discount={order.discount}
               shippingCost={order.shippingCost}
               tax={order.tax}
               total={order.total}
               shippingMethod={order.shippingMethod}
             />
+            {order.discountInfo && (
+              <p className="mt-2 text-xs text-emerald-600">Diskon: {order.discountInfo}</p>
+            )}
           </div>
         </Card>
 

@@ -4,6 +4,8 @@ import { api } from '../lib/api.js';
 import { useCart } from '../context/CartContext.jsx';
 import Card from '../components/ui/Card.jsx';
 import Button from '../components/ui/Button.jsx';
+import Input from '../components/ui/Input.jsx';
+import Badge from '../components/ui/Badge.jsx';
 import Alert from '../components/ui/Alert.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import CostBreakdown from '../components/orders/CostBreakdown.jsx';
@@ -16,23 +18,32 @@ export default function CheckoutPage() {
 
   const [addresses, setAddresses] = useState([]);
   const [methods, setMethods] = useState([]);
+  const [available, setAvailable] = useState({ vouchers: [], promos: [] });
   const [addressId, setAddressId] = useState(null);
   const [shippingMethod, setShippingMethod] = useState(null);
+  // Kode diskon yang sedang diterapkan.
+  const [voucher, setVoucher] = useState('');
+  const [promo, setPromo] = useState('');
+  const [voucherInput, setVoucherInput] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [applying, setApplying] = useState(false);
+
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [previewing, setPreviewing] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
 
-  // Muat data awal: alamat, metode kirim, dan cek keranjang.
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [addrRes, shipRes, cartRes] = await Promise.all([
+        const [addrRes, shipRes, cartRes, discRes] = await Promise.all([
           api.get('/buyer/addresses'),
           api.get('/shipping-methods'),
           api.get('/buyer/cart'),
+          api.get('/discounts'),
         ]);
         if (!active) return;
         if (!cartRes.data || cartRes.data.items.length === 0) {
@@ -41,9 +52,10 @@ export default function CheckoutPage() {
         }
         setAddresses(addrRes.data);
         setMethods(shipRes.data.methods);
+        setAvailable(discRes.data);
         const def = addrRes.data.find((a) => a.isDefault) || addrRes.data[0];
         setAddressId(def?.id ?? null);
-        setShippingMethod(shipRes.data.methods[2]?.code || shipRes.data.methods[0]?.code); // default Reguler
+        setShippingMethod(shipRes.data.methods[2]?.code || shipRes.data.methods[0]?.code);
       } catch (e) {
         if (active) setError(e.message);
       } finally {
@@ -55,13 +67,18 @@ export default function CheckoutPage() {
     };
   }, [navigate]);
 
-  // Hitung ulang ringkasan (server-side) saat alamat / metode berubah.
+  // Ringkasan server-side; menyertakan kode diskon yang sedang aktif.
   const loadPreview = useCallback(async () => {
     if (!addressId || !shippingMethod) return;
     setPreviewing(true);
     setError('');
     try {
-      const res = await api.post('/buyer/checkout/preview', { addressId, shippingMethod });
+      const res = await api.post('/buyer/checkout/preview', {
+        addressId,
+        shippingMethod,
+        voucherCode: voucher || undefined,
+        promoCode: promo || undefined,
+      });
       setPreview(res.data);
     } catch (e) {
       setError(e.message);
@@ -69,17 +86,56 @@ export default function CheckoutPage() {
     } finally {
       setPreviewing(false);
     }
-  }, [addressId, shippingMethod]);
+  }, [addressId, shippingMethod, voucher, promo]);
 
   useEffect(() => {
     loadPreview();
   }, [loadPreview]);
 
+  // Terapkan satu kode: validasi via preview; simpan hanya bila valid.
+  async function applyCode(kind, code) {
+    const value = (code || '').trim().toUpperCase();
+    if (!value) return;
+    setApplying(true);
+    setCodeError('');
+    try {
+      const res = await api.post('/buyer/checkout/preview', {
+        addressId,
+        shippingMethod,
+        voucherCode: kind === 'voucher' ? value : voucher || undefined,
+        promoCode: kind === 'promo' ? value : promo || undefined,
+      });
+      setPreview(res.data);
+      if (kind === 'voucher') {
+        setVoucher(value);
+        setVoucherInput('');
+      } else {
+        setPromo(value);
+        setPromoInput('');
+      }
+    } catch (e) {
+      setCodeError(e.message);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  function removeCode(kind) {
+    if (kind === 'voucher') setVoucher('');
+    else setPromo('');
+    setCodeError('');
+  }
+
   async function placeOrder() {
     setPlacing(true);
     setError('');
     try {
-      const res = await api.post('/buyer/orders', { addressId, shippingMethod });
+      const res = await api.post('/buyer/orders', {
+        addressId,
+        shippingMethod,
+        voucherCode: voucher || undefined,
+        promoCode: promo || undefined,
+      });
       await refreshBadge();
       navigate(`/dashboard/pembeli/pesanan/${res.data.id}`, { replace: true });
     } catch (e) {
@@ -128,20 +184,10 @@ export default function CheckoutPage() {
                       addressId === a.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200',
                     )}
                   >
-                    <input
-                      type="radio"
-                      name="address"
-                      className="mt-1"
-                      checked={addressId === a.id}
-                      onChange={() => setAddressId(a.id)}
-                    />
+                    <input type="radio" name="address" className="mt-1" checked={addressId === a.id} onChange={() => setAddressId(a.id)} />
                     <span className="text-sm">
-                      <span className="font-medium text-slate-900">
-                        {a.label} · {a.recipientName}
-                      </span>
-                      <span className="block text-slate-500">
-                        {a.phone} — {a.fullAddress}, {a.city} {a.postalCode}
-                      </span>
+                      <span className="font-medium text-slate-900">{a.label} · {a.recipientName}</span>
+                      <span className="block text-slate-500">{a.phone} — {a.fullAddress}, {a.city} {a.postalCode}</span>
                     </span>
                   </label>
                 ))}
@@ -161,13 +207,7 @@ export default function CheckoutPage() {
                     shippingMethod === m.code ? 'border-brand-500 bg-brand-50' : 'border-slate-200',
                   )}
                 >
-                  <input
-                    type="radio"
-                    name="ship"
-                    className="sr-only"
-                    checked={shippingMethod === m.code}
-                    onChange={() => setShippingMethod(m.code)}
-                  />
+                  <input type="radio" name="ship" className="sr-only" checked={shippingMethod === m.code} onChange={() => setShippingMethod(m.code)} />
                   <span className="font-semibold text-slate-900">{m.label}</span>
                   <span className="block text-brand-700">{formatRupiah(m.cost)}</span>
                   <span className="block text-xs text-slate-400">{m.etaText}</span>
@@ -175,15 +215,73 @@ export default function CheckoutPage() {
               ))}
             </div>
           </Card>
+
+          {/* Diskon */}
+          <Card className="p-5">
+            <h2 className="text-sm font-semibold text-slate-900">Voucher & Promo</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Boleh memakai 1 voucher + 1 promo. Diskon dipotong dari subtotal sebelum PPN.
+            </p>
+            {codeError && <Alert tone="error" className="mt-3">{codeError}</Alert>}
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <CodeField
+                label="Voucher"
+                applied={voucher}
+                value={voucherInput}
+                onChange={setVoucherInput}
+                onApply={() => applyCode('voucher', voucherInput)}
+                onRemove={() => removeCode('voucher')}
+                disabled={applying}
+              />
+              <CodeField
+                label="Promo"
+                applied={promo}
+                value={promoInput}
+                onChange={setPromoInput}
+                onApply={() => applyCode('promo', promoInput)}
+                onRemove={() => removeCode('promo')}
+                disabled={applying}
+              />
+            </div>
+
+            {(available.vouchers.length > 0 || available.promos.length > 0) && (
+              <div className="mt-4">
+                <p className="text-xs font-medium text-slate-500">Tersedia:</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {available.vouchers.map((v) => (
+                    <button
+                      key={v.code}
+                      type="button"
+                      onClick={() => applyCode('voucher', v.code)}
+                      title={v.description || ''}
+                      className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
+                    >
+                      {v.code}
+                    </button>
+                  ))}
+                  {available.promos.map((p) => (
+                    <button
+                      key={p.code}
+                      type="button"
+                      onClick={() => applyCode('promo', p.code)}
+                      title={p.description || ''}
+                      className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                    >
+                      {p.code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
         </div>
 
         {/* Ringkasan pembayaran */}
         <div>
           <Card className="p-5">
             <h2 className="text-lg font-bold text-slate-900">Ringkasan pembayaran</h2>
-            {preview?.store && (
-              <p className="mt-1 text-sm text-slate-500">Toko: {preview.store.name}</p>
-            )}
+            {preview?.store && <p className="mt-1 text-sm text-slate-500">Toko: {preview.store.name}</p>}
 
             <div className="relative mt-4">
               {previewing && (
@@ -194,10 +292,12 @@ export default function CheckoutPage() {
               {preview ? (
                 <CostBreakdown
                   subtotal={preview.subtotal}
+                  discount={preview.discount}
                   shippingCost={preview.shippingCost}
                   tax={preview.tax}
                   total={preview.total}
                   shippingMethod={preview.shippingMethod}
+                  appliedDiscounts={preview.appliedDiscounts}
                 />
               ) : (
                 <p className="text-sm text-slate-400">Pilih alamat & metode untuk melihat ringkasan.</p>
@@ -214,10 +314,7 @@ export default function CheckoutPage() {
             {insufficient && (
               <Alert tone="error" className="mt-4">
                 Saldo tidak cukup.{' '}
-                <Link to="/dashboard/pembeli/dompet" className="font-semibold underline">
-                  Top-up dulu
-                </Link>
-                .
+                <Link to="/dashboard/pembeli/dompet" className="font-semibold underline">Top-up dulu</Link>.
               </Alert>
             )}
 
@@ -236,6 +333,38 @@ export default function CheckoutPage() {
           </Card>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CodeField({ label, applied, value, onChange, onApply, onRemove, disabled }) {
+  if (applied) {
+    return (
+      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+        <p className="text-xs text-slate-500">{label}</p>
+        <div className="mt-1 flex items-center justify-between">
+          <Badge tone="green">{applied}</Badge>
+          <button type="button" onClick={onRemove} className="text-xs text-rose-600 hover:underline">
+            Hapus
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="flex gap-2">
+        <Input
+          label={label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Kode"
+          className="uppercase"
+        />
+      </div>
+      <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onApply} disabled={disabled || !value}>
+        Terapkan
+      </Button>
     </div>
   );
 }

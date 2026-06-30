@@ -1,8 +1,8 @@
 /**
- * Seeder SEAPEDIA — Level 1.
- * Menyiapkan: peran non-admin, akun Admin, dan akun demo untuk tiap peran
- * (termasuk satu akun MULTI-peran untuk mendemonstrasikan pemilihan peran aktif),
- * plus beberapa ulasan aplikasi contoh.
+ * Seeder SEAPEDIA — Level 1 + Level 2.
+ * Menyiapkan: peran non-admin, akun Admin, akun demo tiap peran (termasuk multi-peran),
+ * ulasan contoh, serta — untuk Level 2 — beberapa TOKO penjual beserta PRODUKnya
+ * sehingga katalog publik berisi data nyata dari banyak penjual (multi-seller).
  *
  * Jalankan: npm run seed   (atau otomatis lewat `prisma migrate reset`)
  */
@@ -17,10 +17,7 @@ async function hash(plain) {
   return bcrypt.hash(plain, 10);
 }
 
-/**
- * Membuat (atau memastikan ada) seorang pengguna beserta peran & dompetnya.
- * Idempoten: aman dijalankan berulang kali.
- */
+/** Membuat (atau memastikan ada) pengguna beserta peran & dompetnya. Idempoten. */
 async function upsertUser({ username, email, fullName, password, isAdmin = false, roleNames = [] }) {
   const passwordHash = await hash(password);
   const user = await prisma.user.upsert({
@@ -29,7 +26,6 @@ async function upsertUser({ username, email, fullName, password, isAdmin = false
     create: { username, email, fullName, passwordHash, isAdmin },
   });
 
-  // Pasang peran non-admin (jika ada).
   for (const roleName of roleNames) {
     const role = await prisma.role.findUnique({ where: { name: roleName } });
     if (!role) continue;
@@ -40,7 +36,6 @@ async function upsertUser({ username, email, fullName, password, isAdmin = false
     });
   }
 
-  // Pembeli mendapat dompet (placeholder Level 1).
   if (roleNames.includes('Pembeli')) {
     await prisma.wallet.upsert({
       where: { userId: user.id },
@@ -52,8 +47,28 @@ async function upsertUser({ username, email, fullName, password, isAdmin = false
   return user;
 }
 
+/** Membuat toko milik seorang penjual beserta produk awalnya. Idempoten. */
+async function upsertStoreWithProducts({ ownerUsername, name, description, products }) {
+  const owner = await prisma.user.findUnique({ where: { username: ownerUsername } });
+  if (!owner) return;
+
+  const store = await prisma.store.upsert({
+    where: { name },
+    update: {},
+    create: { name, description, ownerId: owner.id },
+  });
+
+  // Tambah produk hanya bila toko masih kosong (hindari duplikasi saat re-seed).
+  const existingCount = await prisma.product.count({ where: { storeId: store.id } });
+  if (existingCount === 0 && products.length) {
+    await prisma.product.createMany({
+      data: products.map((p) => ({ ...p, storeId: store.id })),
+    });
+  }
+}
+
 async function main() {
-  console.log('🌱 Seeding SEAPEDIA (Level 1)...');
+  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2)...');
 
   // 1) Master peran non-admin.
   for (const name of NON_ADMIN_ROLES) {
@@ -84,7 +99,49 @@ async function main() {
     roleNames: ['Pembeli', 'Penjual', 'Pengemudi'],
   });
 
-  // 5) Ulasan aplikasi contoh.
+  // 4b) Penjual tambahan (Level 2) agar katalog terasa multi-penjual.
+  await upsertUser({ username: 'dapur', email: 'dapur@seapedia.test', fullName: 'Dewi Dapur', password: 'Dapur123!', roleNames: ['Penjual'] });
+  await upsertUser({ username: 'sport', email: 'sport@seapedia.test', fullName: 'Sapto Sport', password: 'Sport123!', roleNames: ['Penjual'] });
+
+  // 5) Toko + produk (Level 2). Sumber katalog publik kini dari database.
+  await upsertStoreWithProducts({
+    ownerUsername: 'penjual',
+    name: 'Distro Nusantara',
+    description: 'Fashion kasual lokal: pakaian & sepatu untuk gaya harian.',
+    products: [
+      { name: 'Kemeja Flanel Lengan Panjang', description: 'Kemeja flanel bahan katun premium, nyaman dipakai harian.', price: 159000, stock: 42, imageColor: '#1f6feb' },
+      { name: 'Sepatu Sneakers Putih', description: 'Sneakers kasual warna putih, cocok untuk berbagai gaya.', price: 349000, stock: 18, imageColor: '#0ea5a4' },
+    ],
+  });
+  await upsertStoreWithProducts({
+    ownerUsername: 'multirole',
+    name: 'Gadget Corner',
+    description: 'Aksesori & gawai pendukung aktivitas digital sehari-hari.',
+    products: [
+      { name: 'Tas Ransel Anti Air 25L', description: 'Ransel tahan air dengan kompartemen laptop 15 inci.', price: 275000, stock: 30, imageColor: '#8957e5' },
+      { name: 'Earbuds Bluetooth TWS', description: 'Earbuds nirkabel dengan noise isolation dan case pengisi daya.', price: 199000, stock: 64, imageColor: '#e3b341' },
+    ],
+  });
+  await upsertStoreWithProducts({
+    ownerUsername: 'dapur',
+    name: 'Dapur Rempah',
+    description: 'Bahan dapur & minuman pilihan dari berbagai daerah Nusantara.',
+    products: [
+      { name: 'Kopi Arabika Gayo 250g', description: 'Biji kopi arabika single origin dari dataran tinggi Gayo.', price: 89000, stock: 120, imageColor: '#db6d28' },
+      { name: 'Madu Hutan Murni 500ml', description: 'Madu hutan asli tanpa campuran, dipanen secara lestari.', price: 125000, stock: 75, imageColor: '#f0883e' },
+    ],
+  });
+  await upsertStoreWithProducts({
+    ownerUsername: 'sport',
+    name: 'Sport Aktif',
+    description: 'Perlengkapan olahraga & gaya hidup aktif.',
+    products: [
+      { name: 'Matras Yoga Anti Slip', description: 'Matras yoga tebal 6mm, permukaan anti selip.', price: 145000, stock: 25, imageColor: '#2da44e' },
+      { name: 'Botol Minum Stainless 1L', description: 'Botol minum stainless steel menjaga suhu hingga 12 jam.', price: 99000, stock: 88, imageColor: '#bf3989' },
+    ],
+  });
+
+  // 6) Ulasan aplikasi contoh.
   const reviewCount = await prisma.appReview.count();
   if (reviewCount === 0) {
     await prisma.appReview.createMany({
@@ -100,9 +157,11 @@ async function main() {
   console.log('   Akun demo (password):');
   console.log('   - admin / Admin123!            (Admin)');
   console.log('   - pembeli / Pembeli123!        (Pembeli)');
-  console.log('   - penjual / Penjual123!        (Penjual)');
+  console.log('   - penjual / Penjual123!        (Penjual — toko "Distro Nusantara")');
   console.log('   - pengemudi / Pengemudi123!    (Pengemudi)');
-  console.log('   - multirole / Multirole123!    (Pembeli + Penjual + Pengemudi)');
+  console.log('   - multirole / Multirole123!    (Pembeli + Penjual + Pengemudi — toko "Gadget Corner")');
+  console.log('   - dapur / Dapur123!            (Penjual — toko "Dapur Rempah")');
+  console.log('   - sport / Sport123!            (Penjual — toko "Sport Aktif")');
 }
 
 main()

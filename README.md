@@ -6,8 +6,9 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 1 selesai (backend + frontend).**
-> Pasar publik, otentikasi & kesadaran peran aktif, ulasan aplikasi publik, dan fondasi UI.
+> **Status saat ini: Level 2 selesai (backend + frontend).**
+> Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
+> Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
 
 ---
 
@@ -92,7 +93,11 @@ Dibuat otomatis oleh seed (`backend/prisma/seed.js`).
 | `pembeli`   | `Pembeli123!`   | Pembeli                            |
 | `penjual`   | `Penjual123!`   | Penjual                            |
 | `pengemudi` | `Pengemudi123!` | Pengemudi                          |
-| `multirole` | `Multirole123!` | Pembeli + Penjual + Pengemudi      |
+| `multirole` | `Multirole123!` | Pembeli + Penjual + Pengemudi (toko "Gadget Corner") |
+| `dapur`     | `Dapur123!`     | Penjual (toko "Dapur Rempah")      |
+| `sport`     | `Sport123!`     | Penjual (toko "Sport Aktif")       |
+
+> **Toko seed (Level 2):** `penjual` → Distro Nusantara · `multirole` → Gadget Corner · `dapur` → Dapur Rempah · `sport` → Sport Aktif. Katalog publik berisi produk dari keempat toko ini.
 
 **Membuat akun Admin:** Admin tidak dibuat lewat registrasi publik. Tambahkan entri ber-`isAdmin`
 di `backend/prisma/seed.js` lalu jalankan `npm run seed` di folder `backend`.
@@ -115,8 +120,23 @@ di `backend/prisma/seed.js` lalu jalankan `npm run seed` di folder `backend`.
 - **Komponen reusable** (Button, Input, Card, Navbar, Footer, dll.), **AuthContext**, dan
   **ProtectedRoute berbasis peran aktif**; navigasi responsif yang berbeda untuk tamu vs login.
 
-**Backend (folder `backend/`)** — sudah ada & teruji: otentikasi + peran aktif (server-side),
-katalog publik, ulasan aman, Swagger. Lihat [`backend/README.md`](backend/README.md).
+**Backend (folder `backend/`)** — otentikasi + peran aktif (server-side), katalog publik, ulasan
+aman, Swagger. Lihat [`backend/README.md`](backend/README.md).
+
+## Cakupan Level 2 — Pengalaman Penjual
+
+**Backend:** model **Toko** (nama unik, satu penjual satu toko) & **Produk** (nama, deskripsi, harga,
+stok, pemilik toko); endpoint Penjual `POST/PATCH /api/seller/store` & CRUD `/api/seller/products`
+(butuh **peran aktif Penjual**, scoped ke pemilik, IDOR-safe); katalog publik `GET /api/products`
+kini dari **database**; endpoint toko publik `GET /api/stores` & `GET /api/stores/:id`.
+
+**Frontend:** **Dashboard Penjual fungsional** — buat/edit toko (dengan validasi nama unik),
+kelola produk (tambah/edit/hapus lewat tabel + modal); halaman **toko publik** `/toko/:id`;
+blok info toko + tombol "Kunjungi toko" pada detail produk; katalog & detail kini menampilkan data
+dari database.
+
+**Aturan ditegakkan:** nama toko unik (DB + backend), penjual hanya mengelola toko & produk sendiri
+(diverifikasi via peran aktif di sesi server), tamu tetap read-only.
 
 ---
 
@@ -164,21 +184,33 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
    ke ringkasan dashboard dengan notifikasi "Akses ditolak". Endpoint privat juga menolak (401/403) di server.
 6. **Logout:** sesi dihapus; mencoba membuka dashboard kembali mengarahkan ke halaman masuk.
 
+**Level 2 (Penjual):**
+
+7. Masuk sebagai `penjual`/`Penjual123!` → **Dashboard Penjual** menampilkan toko "Distro Nusantara"
+   dan produknya. Tambah produk (modal), edit harga/stok, lalu hapus — perubahan langsung terlihat.
+8. Buka **Produk** (publik) → produk yang tadi ditambah ikut muncul (katalog dari database). Klik
+   nama toko / "Kunjungi toko" → halaman **toko publik** `/toko/:id` menampilkan profil & produk toko.
+9. **Nama toko unik:** coba ubah nama toko menjadi nama toko lain yang sudah ada → ditolak dengan
+   pesan "Nama toko sudah digunakan".
+10. **Isolasi pemilik (server-side):** sebagai `penjual`, permintaan mengubah produk milik toko lain
+    ditolak **404** (tidak bisa ditembus walau rute/ID diubah dari frontend); endpoint `/api/seller/*`
+    menolak **403** bila peran aktif bukan Penjual.
+
 ---
 
 ## Struktur repositori
 
 ```
 seapedia/
-├─ backend/          API Express + Prisma + SQLite (Level 1 — sudah ada & teruji)
+├─ backend/          API Express + Prisma + SQLite
 │  ├─ prisma/        schema.prisma, seed.js, migrations/
-│  └─ src/           config, middlewares, modules (auth/users/roles/products/reviews), docs (Swagger)
+│  └─ src/           config, middlewares, modules (auth/users/roles/products/stores/seller/reviews), docs (Swagger)
 ├─ frontend/         Aplikasi React + Vite + Tailwind
 │  └─ src/
-│     ├─ components/ ui/ (Button, Input, Card, …), layout/ (Navbar, Footer), reviews/, guard & modal
+│     ├─ components/ ui/ (Button, Input, Card, …), layout/ (Navbar, Footer), reviews/, seller/, guard & modal
 │     ├─ context/    AuthContext (status sesi & aksi auth)
 │     ├─ lib/        api (fetch+cookie), format (Rupiah), roles, cn
-│     └─ pages/      Home, Produk, Detail, Masuk, Daftar, Dashboard + dashboards/
+│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Dashboard + dashboards/
 └─ docs/             Spesifikasi & dokumen desain
 ```
 

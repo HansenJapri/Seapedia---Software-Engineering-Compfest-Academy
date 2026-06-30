@@ -1,7 +1,9 @@
-# SEAPEDIA — Backend (Level 1)
+# SEAPEDIA — Backend (Level 1 + 2)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
-Level 1 mencakup: **pasar publik**, **otentikasi + kesadaran peran (peran aktif)**, dan **ulasan aplikasi publik**.
+
+- **Level 1:** pasar publik, otentikasi + kesadaran peran (peran aktif), ulasan aplikasi publik.
+- **Level 2:** **toko & produk penjual (CRUD)**, katalog publik berbasis **database** (bukan lagi dummy), endpoint toko publik. Operasi penjual memerlukan **peran aktif "Penjual"** (diverifikasi di server).
 
 ## Tech Stack
 
@@ -61,18 +63,24 @@ Server: `http://localhost:4000` · Dokumentasi API: `http://localhost:4000/api/d
 | `pembeli` | `Pembeli123!` | Pembeli |
 | `penjual` | `Penjual123!` | Penjual |
 | `pengemudi` | `Pengemudi123!` | Pengemudi |
-| `multirole` | `Multirole123!` | Pembeli + Penjual + Pengemudi (untuk demo pemilihan peran aktif) |
+| `multirole` | `Multirole123!` | Pembeli + Penjual + Pengemudi (untuk demo pemilihan peran aktif) — toko "Gadget Corner" |
+| `dapur` | `Dapur123!` | Penjual — toko "Dapur Rempah" |
+| `sport` | `Sport123!` | Penjual — toko "Sport Aktif" |
+
+> Toko penjual seed: `penjual` → **Distro Nusantara**, `multirole` → **Gadget Corner**, `dapur` → **Dapur Rempah**, `sport` → **Sport Aktif** (katalog publik multi-penjual berasal dari toko-toko ini).
 
 ### Cara membuat akun Admin
 Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`prisma/seed.js`, flag `isAdmin = true`). Untuk menambah admin baru, tambahkan entri di seed lalu jalankan `npm run seed`.
 
-## Endpoint API (Level 1)
+## Endpoint API
+
+### Level 1
 
 | Method | Endpoint | Akses | Keterangan |
 |--------|----------|-------|------------|
 | GET | `/api/health` | Publik | Health check |
 | GET | `/api/roles` | Publik | Daftar peran non-admin |
-| GET | `/api/products` | Publik (tamu) | Daftar produk (dummy L1) |
+| GET | `/api/products` | Publik (tamu) | Daftar produk (Level 2: dari database) |
 | GET | `/api/products/:id` | Publik (tamu) | Detail produk |
 | GET | `/api/reviews` | Publik (tamu) | Daftar ulasan aplikasi |
 | POST | `/api/reviews` | Publik (tamu) | Kirim ulasan (nama, rating 1–5, komentar) |
@@ -83,13 +91,31 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 | POST | `/api/auth/select-role` | Login | Pilih peran aktif |
 | GET | `/api/users/dashboard-summary` | Login | Ringkasan dashboard peka peran |
 
+### Level 2 — Toko & Produk
+
+| Method | Endpoint | Akses | Keterangan |
+|--------|----------|-------|------------|
+| GET | `/api/stores` | Publik (tamu) | Daftar toko publik (+ jumlah produk) |
+| GET | `/api/stores/:id` | Publik (tamu) | Detail toko + produknya |
+| GET | `/api/seller/store` | Peran aktif **Penjual** | Toko milik penjual (null bila belum ada) |
+| POST | `/api/seller/store` | Peran aktif **Penjual** | Buat toko (nama unik) |
+| PATCH | `/api/seller/store` | Peran aktif **Penjual** | Perbarui toko sendiri |
+| GET | `/api/seller/products` | Peran aktif **Penjual** | Daftar produk milik penjual |
+| POST | `/api/seller/products` | Peran aktif **Penjual** | Tambah produk ke toko sendiri |
+| PATCH | `/api/seller/products/:id` | Peran aktif **Penjual** | Perbarui produk milik sendiri |
+| DELETE | `/api/seller/products/:id` | Peran aktif **Penjual** | Hapus produk milik sendiri |
+
+> Endpoint `/api/seller/*` menolak (401/403) bila belum login atau **peran aktif** bukan `Penjual`.
+> Operasi produk di-scope ke pemilik: produk milik penjual lain diperlakukan **404** (cegah IDOR).
+
 ## Keputusan Desain (didokumentasikan)
 
 - **Admin sebagai akun terpisah** (`User.isAdmin`), di luar pool multi-peran non-admin. Pemilihan peran aktif hanya untuk Pembeli/Penjual/Pengemudi.
 - **Peran aktif disimpan di sesi server** (`req.session.activeRole`), bukan di DB / frontend → otorisasi tidak bisa dipalsukan dari klien.
 - **Pemilihan peran:** 1 peran → otomatis aktif; >1 peran → `needsRoleSelection = true` (frontend wajib menampilkan modal sebelum dashboard).
 - **Uang = Integer Rupiah** (IDR tanpa satuan sen) → bebas galat floating point. `wallets` adalah placeholder Level 1.
-- **Katalog produk** memakai data dummy di Level 1; sumber akan diganti ke tabel DB di Level 2 tanpa mengubah kontrak endpoint.
+- **Katalog produk** kini bersumber dari tabel `products` (Level 2). Kontrak endpoint publik tidak berubah dari Level 1 (prinsip Open/Closed) sehingga frontend katalog tetap kompatibel.
+- **Satu penjual satu toko** (`Store.ownerId @unique`) dan **nama toko unik** (`Store.name @unique`) ditegakkan di DB + validasi backend. Pemilihan model ini didokumentasikan; dapat diperluas ke banyak toko per penjual bila dibutuhkan.
 
 > **Dicadangkan untuk level berikut** (sudah disepakati agar konsisten): pembayaran **satu toko**, **PPN 12%** di checkout, dan status pesanan baku **Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan**.
 
@@ -107,21 +133,21 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 ```
 backend/
 ├─ prisma/
-│  ├─ schema.prisma      # model data (users, roles, user_roles, wallets, app_reviews, sessions)
-│  └─ seed.js            # peran + akun demo + ulasan contoh
+│  ├─ schema.prisma      # model data (users, roles, user_roles, wallets, stores, products, app_reviews, sessions)
+│  └─ seed.js            # peran + akun demo + toko & produk + ulasan contoh
 └─ src/
    ├─ config/            # env, prisma (singleton), session
    ├─ middlewares/       # auth (peran aktif), error, validate
    ├─ utils/             # password (bcrypt), sanitize (escape XSS), ApiError
-   ├─ validators/        # skema Zod (auth, review)
-   ├─ data/              # dummyProducts (L1)
-   ├─ modules/           # auth | users | reviews | products | roles  (routes → controller → service)
+   ├─ validators/        # skema Zod (auth, review, store, product)
+   ├─ modules/           # auth | users | roles | products | stores | seller | reviews  (routes → controller → service)
    ├─ docs/openapi.js    # spesifikasi Swagger
    ├─ routes/index.js    # mount /api/*
    ├─ app.js             # perakitan Express
    └─ server.js          # entrypoint
 ```
 
-## Status Level 1 (Backend)
+## Status (Backend)
 
-✅ Otentikasi + peran aktif (server-side) · ✅ Katalog publik · ✅ Ulasan aman · ✅ Swagger · ⏭️ Frontend React (tahap berikutnya).
+**Level 1:** ✅ Otentikasi + peran aktif (server-side) · ✅ Katalog publik · ✅ Ulasan aman · ✅ Swagger.
+**Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik · ✅ Swagger diperbarui.

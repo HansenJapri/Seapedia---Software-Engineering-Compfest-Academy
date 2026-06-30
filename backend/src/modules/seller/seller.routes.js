@@ -23,4 +23,8 @@ router.post('/products', validateBody(createProductSchema), ctrl.createProduct);
 router.patch('/products/:id', validateBody(updateProductSchema), ctrl.updateProduct);
 router.delete('/products/:id', ctrl.deleteProduct);
 
+// Pesanan masuk untuk toko penjual (Level 3 — read-only; pemrosesan status di Level 4).
+router.get('/orders', ctrl.listOrders);
+router.get('/orders/:id', ctrl.getOrder);
+
 module.exports = router;

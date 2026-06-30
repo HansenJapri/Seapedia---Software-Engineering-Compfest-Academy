@@ -67,6 +67,24 @@ async function deleteProduct(req, res, next) {
   }
 }
 
+async function listOrders(req, res, next) {
+  try {
+    const data = await sellerService.getIncomingOrders(req.currentUser.id);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getOrder(req, res, next) {
+  try {
+    const data = await sellerService.getIncomingOrderDetail(req.currentUser.id, req.params.id);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getStore,
   createStore,
@@ -75,4 +93,6 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
+  listOrders,
+  getOrder,
 };

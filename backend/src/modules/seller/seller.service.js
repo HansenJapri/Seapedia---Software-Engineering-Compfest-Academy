@@ -7,6 +7,15 @@
  */
 const prisma = require('../../config/prisma');
 const ApiError = require('../../utils/ApiError');
+const { toOrderDto } = require('../buyer/order.service');
+
+// Pesanan masuk untuk penjual menyertakan info pembeli + riwayat status.
+const SELLER_ORDER_INCLUDE = {
+  items: true,
+  statusHistory: { orderBy: { createdAt: 'asc' } },
+  buyer: { select: { id: true, fullName: true, username: true } },
+  store: { select: { id: true, name: true } },
+};
 
 function toStoreDto(store) {
   if (!store) return null;
@@ -135,6 +144,34 @@ async function deleteProduct(userId, productId) {
   return { id: existing.id };
 }
 
+/* ------------------------ PESANAN MASUK (Level 3) ------------------------ */
+
+async function getIncomingOrders(userId) {
+  const store = await prisma.store.findUnique({ where: { ownerId: userId } });
+  if (!store) return { store: null, orders: [] };
+  const orders = await prisma.order.findMany({
+    where: { storeId: store.id },
+    orderBy: { createdAt: 'desc' },
+    include: SELLER_ORDER_INCLUDE,
+  });
+  return {
+    store: { id: store.id, name: store.name },
+    orders: orders.map((o) => toOrderDto(o, { includeBuyer: true })),
+  };
+}
+
+async function getIncomingOrderDetail(userId, orderId) {
+  const id = Number(orderId);
+  if (!Number.isInteger(id)) throw ApiError.notFound('Pesanan tidak ditemukan.');
+  // Scope ke toko milik penjual (anti-IDOR).
+  const order = await prisma.order.findFirst({
+    where: { id, store: { ownerId: userId } },
+    include: SELLER_ORDER_INCLUDE,
+  });
+  if (!order) throw ApiError.notFound('Pesanan tidak ditemukan.');
+  return toOrderDto(order, { includeBuyer: true });
+}
+
 module.exports = {
   getMyStore,
   createStore,
@@ -143,4 +180,6 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
+  getIncomingOrders,
+  getIncomingOrderDetail,
 };

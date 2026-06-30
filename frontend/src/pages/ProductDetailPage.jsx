@@ -8,6 +8,7 @@ import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import Alert from '../components/ui/Alert.jsx';
 import ProductThumb from '../components/ProductThumb.jsx';
+import AddToCartPanel from '../components/buyer/AddToCartPanel.jsx';
 import { Store } from '../components/ui/Icons.jsx';
 import { formatRupiah } from '../lib/format.js';
 
@@ -105,16 +106,13 @@ export default function ProductDetailPage() {
             <p className="mt-2 leading-relaxed text-slate-600">{product.description}</p>
           </div>
 
-          {/* Aksi beli dicadangkan untuk Level 3 (keranjang & checkout). */}
+          {/* Belanja (Level 3): tambah ke keranjang untuk peran aktif Pembeli. */}
           <div className="mt-8">
             {isAuthenticated ? (
-              <Alert tone="info">
-                Keranjang & checkout akan tersedia pada tahap berikutnya. Untuk sekarang, katalog
-                bersifat telusuri saja.
-              </Alert>
+              <AddToCartPanel product={product} />
             ) : (
               <Card className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-600">Masuk untuk fitur belanja penuh.</p>
+                <p className="text-sm text-slate-600">Masuk sebagai Pembeli untuk berbelanja.</p>
                 <div className="flex gap-2">
                   <Button to="/masuk" variant="outline" size="sm">
                     Masuk

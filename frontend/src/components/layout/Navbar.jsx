@@ -1,11 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useCart } from '../../context/CartContext.jsx';
 import { ROLE_META } from '../../lib/roles.js';
 import Button from '../ui/Button.jsx';
 import Badge from '../ui/Badge.jsx';
-import { Logo, Menu, Close, User, Logout, ChevronDown, Check } from '../ui/Icons.jsx';
+import { Logo, Menu, Close, User, Logout, ChevronDown, Check, Cart } from '../ui/Icons.jsx';
 import { cn } from '../../lib/cn.js';
+
+/** Tombol keranjang dengan badge jumlah — hanya tampil saat peran aktif Pembeli. */
+function CartButton({ mobile = false }) {
+  const { isBuyer, count } = useCart();
+  if (!isBuyer) return null;
+  return (
+    <Link
+      to="/keranjang"
+      className={cn(
+        'relative inline-flex items-center gap-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+        mobile ? 'px-3 py-2.5 text-sm font-medium' : 'h-10 w-10 justify-center',
+      )}
+      aria-label={`Keranjang (${count} item)`}
+    >
+      <Cart className="h-5 w-5" />
+      {mobile && <span>Keranjang</span>}
+      {count > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[11px] font-bold text-white">
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 const NAV_LINKS = [
   { to: '/', label: 'Beranda', end: true },
@@ -48,6 +73,7 @@ export default function Navbar() {
         <div className="hidden items-center gap-2 md:flex">
           {isAuthenticated ? (
             <>
+              <CartButton />
               {!needsRoleSelection && (
                 <Button to="/dashboard" variant="ghost" size="sm">
                   Dashboard
@@ -283,6 +309,7 @@ function MobileAccount() {
         </div>
       )}
 
+      <CartButton mobile />
       {!needsRoleSelection && (
         <Button to="/dashboard" variant="outline" fullWidth>
           Dashboard saya

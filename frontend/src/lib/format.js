@@ -27,6 +27,22 @@ export function formatDate(iso) {
   return dateFormatter.format(d);
 }
 
+const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Format tanggal + waktu ISO -> "30 Jun 2026, 14.05". */
+export function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return dateTimeFormatter.format(d);
+}
+
 /**
  * Membalik escaping HTML dasar yang dilakukan backend (utils/sanitize.js) pada
  * nama & komentar ulasan. Backend mengirim teks SUDAH ter-escape (mis. "&lt;b&gt;"),

@@ -1,18 +1,39 @@
 /**
  * Service katalog produk publik.
- * Level 1: bersumber dari data dummy. Level 2: ganti sumber ke tabel `products`
- * tanpa mengubah kontrak endpoint (Open/Closed). Sengaja async agar siap untuk DB.
+ * Level 2: sumber data berpindah dari dummy ke tabel `products` (Prisma) TANPA mengubah
+ * kontrak endpoint publik (prinsip Open/Closed) — frontend katalog tidak perlu berubah.
  */
-const { dummyProducts } = require('../../data/dummyProducts');
+const prisma = require('../../config/prisma');
+
+/** DTO publik produk: bentuk sama seperti Level 1 (id, name, price, stock, store, ...). */
+function toPublicProduct(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    stock: p.stock,
+    description: p.description,
+    imageColor: p.imageColor,
+    store: p.store ? { id: p.store.id, name: p.store.name } : null,
+  };
+}
 
 async function listProducts() {
-  return dummyProducts;
+  const products = await prisma.product.findMany({
+    orderBy: { createdAt: 'desc' },
+    include: { store: { select: { id: true, name: true } } },
+  });
+  return products.map(toPublicProduct);
 }
 
 async function getProductById(id) {
   const numericId = Number(id);
   if (!Number.isInteger(numericId)) return null;
-  return dummyProducts.find((p) => p.id === numericId) || null;
+  const product = await prisma.product.findUnique({
+    where: { id: numericId },
+    include: { store: { select: { id: true, name: true } } },
+  });
+  return product ? toPublicProduct(product) : null;
 }
 
-module.exports = { listProducts, getProductById };
+module.exports = { listProducts, getProductById, toPublicProduct };

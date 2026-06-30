@@ -36,14 +36,20 @@ const SHIPPING_METHOD_CODES = Object.keys(SHIPPING_METHODS);
 const TAX_RATE = 0.12;
 
 /**
- * Perhitungan biaya pesanan (Level 3).
- * Keputusan terdokumentasi: PPN 12% dihitung dari SUBTOTAL barang (belum termasuk ongkir).
- * Total = subtotal + ongkir + PPN. Posisi diskon vs PPN diperkenalkan di Level 4.
+ * Perhitungan biaya pesanan (Level 3 + diskon Level 4).
+ *
+ * POSISI DISKON vs PPN (terdokumentasi & konsisten):
+ *   1) Diskon dikurangkan dari SUBTOTAL barang lebih dulu  -> taxableBase = subtotal - diskon
+ *   2) PPN 12% dihitung dari taxableBase (subtotal setelah diskon, BELUM termasuk ongkir)
+ *   3) total = taxableBase + ongkir + PPN
+ * Diskon tidak boleh melebihi subtotal (taxableBase tidak pernah negatif).
  */
-function computeOrderTotals(subtotal, shippingCost) {
-  const tax = Math.round(subtotal * TAX_RATE);
-  const total = subtotal + shippingCost + tax;
-  return { subtotal, shippingCost, tax, total };
+function computeOrderTotals(subtotal, shippingCost, discount = 0) {
+  const safeDiscount = Math.max(0, Math.min(discount, subtotal));
+  const taxableBase = subtotal - safeDiscount;
+  const tax = Math.round(taxableBase * TAX_RATE);
+  const total = taxableBase + shippingCost + tax;
+  return { subtotal, discount: safeDiscount, taxableBase, shippingCost, tax, total };
 }
 
 module.exports = {

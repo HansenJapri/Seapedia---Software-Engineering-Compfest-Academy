@@ -196,10 +196,12 @@ model Order {
   store          Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
   status         String // status BAKU (lihat constants/orders.js)
   subtotal       Int
+  discount       Int     @default(0) // total diskon voucher+promo (Level 4)
+  discountInfo   String? // ringkasan kode diskon yang dipakai (untuk detail transaksi)
   shippingMethod String // Instan | Hari Berikutnya | Reguler
   shippingCost   Int
-  tax            Int // PPN 12% dari subtotal
-  total          Int // subtotal + shippingCost + tax
+  tax            Int // PPN 12% dari (subtotal - diskon)
+  total          Int // (subtotal - diskon) + shippingCost + tax
   // Snapshot alamat penerima saat checkout (tidak ikut berubah bila alamat diedit).
   recipientName  String
   phone          String
@@ -241,6 +243,41 @@ model OrderStatusHistory {
 
   @@index([orderId])
   @@map("order_status_history")
+}
+
+/// VOUCHER (Level 4): punya tanggal kedaluwarsa DAN sisa penggunaan (maxUses - usedCount).
+/// Dibedakan dari Promo yang hanya berbasis kedaluwarsa (tanpa batas pemakaian).
+model Voucher {
+  id            Int      @id @default(autoincrement())
+  code          String   @unique
+  description   String?
+  discountType  String // PERCENT | FIXED
+  discountValue Int // PERCENT: 1..100 ; FIXED: Rupiah
+  minSpend      Int      @default(0)
+  maxDiscount   Int? // batas nominal diskon untuk tipe PERCENT (opsional)
+  expiresAt     DateTime
+  maxUses       Int // total kuota pemakaian
+  usedCount     Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@map("vouchers")
+}
+
+/// PROMOSI (Level 4): hanya punya tanggal kedaluwarsa (tanpa batas pemakaian).
+model Promo {
+  id            Int      @id @default(autoincrement())
+  code          String   @unique
+  description   String?
+  discountType  String // PERCENT | FIXED
+  discountValue Int
+  minSpend      Int      @default(0)
+  maxDiscount   Int?
+  expiresAt     DateTime
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@map("promos")
 }
 
 /// Penyimpanan sesi (dipakai oleh @quixo3/prisma-session-store) agar sesi bertahan

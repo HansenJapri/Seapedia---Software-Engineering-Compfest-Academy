@@ -19,13 +19,15 @@ const LINKS = [
 export default function BuyerDashboard() {
   const [wallet, setWallet] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([api.get('/buyer/wallet'), api.get('/buyer/orders')])
-      .then(([w, o]) => {
+    Promise.all([api.get('/buyer/wallet'), api.get('/buyer/orders'), api.get('/buyer/report')])
+      .then(([w, o, r]) => {
         setWallet(w.data);
         setOrders(o.data);
+        setReport(r.data);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -54,16 +56,25 @@ export default function BuyerDashboard() {
         </div>
       </div>
 
-      {/* Saldo */}
-      <Card className="mt-8 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white">
-        <div>
-          <p className="text-sm text-brand-100">Saldo dompet</p>
-          <p className="mt-1 text-3xl font-extrabold">{formatRupiah(wallet?.balance ?? 0)}</p>
-        </div>
-        <Button to="/dashboard/pembeli/dompet" variant="secondary">
-          Top-up
-        </Button>
-      </Card>
+      {/* Saldo + laporan pengeluaran */}
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <Card className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white">
+          <div>
+            <p className="text-sm text-brand-100">Saldo dompet</p>
+            <p className="mt-1 text-3xl font-extrabold">{formatRupiah(wallet?.balance ?? 0)}</p>
+          </div>
+          <Button to="/dashboard/pembeli/dompet" variant="secondary">
+            Top-up
+          </Button>
+        </Card>
+        <Card className="p-6">
+          <p className="text-sm text-slate-500">Total pengeluaran</p>
+          <p className="mt-1 text-3xl font-extrabold text-slate-900">{formatRupiah(report?.totalSpent ?? 0)}</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {report?.orderCount ?? 0} pesanan · hemat {formatRupiah(report?.totalDiscount ?? 0)} dari diskon
+          </p>
+        </Card>
+      </div>
 
       {/* Pintasan */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

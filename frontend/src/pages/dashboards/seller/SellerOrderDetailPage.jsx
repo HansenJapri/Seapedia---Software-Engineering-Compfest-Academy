@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../../lib/api.js';
 import Button from '../../../components/ui/Button.jsx';
@@ -12,22 +12,36 @@ export default function SellerOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
+  const [processing, setProcessing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get(`/seller/orders/${id}`);
+      setOrder(res.data);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setNotFound(true);
+      else setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    let active = true;
-    api
-      .get(`/seller/orders/${id}`)
-      .then((res) => active && setOrder(res.data))
-      .catch((e) => {
-        if (!active) return;
-        if (e instanceof ApiError && e.status === 404) setNotFound(true);
-        else setError(e.message);
-      })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [id]);
+    load();
+  }, [load]);
+
+  async function processOrder() {
+    setProcessing(true);
+    setError('');
+    try {
+      const res = await api.post(`/seller/orders/${id}/process`);
+      setOrder(res.data);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setProcessing(false);
+    }
+  }
 
   if (loading) return <Spinner fullPage label="Memuat pesanan…" />;
 
@@ -42,6 +56,27 @@ export default function SellerOrderDetailPage() {
     );
   }
 
+  const canProcess = order?.status === 'Sedang Dikemas';
+
+  const actionSlot = (
+    <div className="flex flex-wrap items-center gap-3">
+      {canProcess ? (
+        <>
+          <Button onClick={processOrder} loading={processing} disabled={processing}>
+            Proses pesanan → Menunggu Pengirim
+          </Button>
+          <span className="text-xs text-slate-500">
+            Setelah diproses, pesanan tersedia untuk pengemudi (Level 5).
+          </span>
+        </>
+      ) : (
+        <span className="text-sm text-slate-500">
+          Status saat ini: <strong>{order?.status}</strong>. Tidak ada aksi pemrosesan.
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <nav className="mb-4 text-sm text-slate-500">
@@ -51,7 +86,7 @@ export default function SellerOrderDetailPage() {
       </nav>
 
       {error && <Alert tone="error" className="mb-4">{error}</Alert>}
-      {order && <OrderDetailView order={order} perspective="seller" />}
+      {order && <OrderDetailView order={order} perspective="seller" actionSlot={actionSlot} />}
     </div>
   );
 }

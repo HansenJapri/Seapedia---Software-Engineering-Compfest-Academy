@@ -9,7 +9,7 @@ import Alert from '../../components/ui/Alert.jsx';
 import StoreForm from '../../components/seller/StoreForm.jsx';
 import ProductManager from '../../components/seller/ProductManager.jsx';
 import { Store } from '../../components/ui/Icons.jsx';
-import { formatDate } from '../../lib/format.js';
+import { formatDate, formatRupiah } from '../../lib/format.js';
 
 /**
  * Dashboard Penjual (Level 2) — fungsional.
@@ -19,6 +19,7 @@ import { formatDate } from '../../lib/format.js';
 export default function SellerDashboard() {
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
+  const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingStore, setEditingStore] = useState(false);
@@ -29,6 +30,14 @@ export default function SellerDashboard() {
       const res = await api.get('/seller/products'); // mengembalikan { store, products }
       setStore(res.data.store);
       setProducts(res.data.products || []);
+      if (res.data.store) {
+        try {
+          const rep = await api.get('/seller/report');
+          setReport(rep.data);
+        } catch {
+          /* abaikan; laporan opsional */
+        }
+      }
     } catch (err) {
       setError(err.message || 'Gagal memuat data toko.');
     } finally {
@@ -126,6 +135,27 @@ export default function SellerDashboard() {
               </div>
             )}
           </Card>
+
+          {/* Laporan pendapatan */}
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">Pendapatan</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                {formatRupiah(report?.totalRevenue ?? 0)}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">subtotal − diskon, di luar ongkir & PPN</p>
+            </Card>
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">Pesanan</p>
+              <p className="mt-1 text-2xl font-extrabold text-slate-900">{report?.orderCount ?? 0}</p>
+              <p className="mt-1 text-xs text-slate-400">tidak termasuk yang dikembalikan</p>
+            </Card>
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">Penjualan kotor</p>
+              <p className="mt-1 text-2xl font-extrabold text-slate-900">{formatRupiah(report?.grossSales ?? 0)}</p>
+              <p className="mt-1 text-xs text-slate-400">diskon {formatRupiah(report?.totalDiscount ?? 0)}</p>
+            </Card>
+          </div>
 
           {/* Pengelola produk */}
           <ProductManager products={products} onChanged={load} />

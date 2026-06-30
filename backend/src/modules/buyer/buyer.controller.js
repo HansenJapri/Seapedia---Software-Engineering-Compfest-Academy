@@ -132,6 +132,13 @@ async function getOrder(req, res, next) {
     next(e);
   }
 }
+async function spendingReport(req, res, next) {
+  try {
+    res.json({ success: true, data: await orderService.getSpendingReport(uid(req)) });
+  } catch (e) {
+    next(e);
+  }
+}
 
 module.exports = {
   getWallet,
@@ -149,4 +156,5 @@ module.exports = {
   checkout,
   listOrders,
   getOrder,
+  spendingReport,
 };

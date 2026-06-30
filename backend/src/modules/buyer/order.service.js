@@ -16,12 +16,15 @@ const {
   computeOrderTotals,
 } = require('../../constants/orders');
 const { getOrCreateWallet } = require('./wallet.service');
+const { evaluateDiscounts } = require('../discounts/discount.service');
 
 function toOrderDto(order, { includeBuyer = false } = {}) {
   return {
     id: order.id,
     status: order.status,
     subtotal: order.subtotal,
+    discount: order.discount,
+    discountInfo: order.discountInfo,
     shippingMethod: order.shippingMethod,
     shippingCost: order.shippingCost,
     tax: order.tax,
@@ -56,7 +59,7 @@ const ORDER_INCLUDE = {
 };
 
 /** Ringkasan biaya checkout TANPA membuat pesanan (untuk konfirmasi sebelum bayar). */
-async function previewCheckout(userId, { shippingMethod, addressId }) {
+async function previewCheckout(userId, { shippingMethod, addressId, voucherCode, promoCode }) {
   const ship = SHIPPING_METHODS[shippingMethod];
   if (!ship) throw ApiError.badRequest('Metode pengiriman tidak valid.');
 
@@ -74,7 +77,10 @@ async function previewCheckout(userId, { shippingMethod, addressId }) {
     if (!item.product) throw ApiError.badRequest('Ada produk yang sudah tidak tersedia di keranjang.');
     subtotal += item.product.price * item.quantity;
   }
-  const totals = computeOrderTotals(subtotal, ship.cost);
+
+  // Diskon (Level 4) — divalidasi; bila kode tidak valid, error dilempar ke pemanggil.
+  const { discount, applied } = await evaluateDiscounts({ voucherCode, promoCode }, subtotal);
+  const totals = computeOrderTotals(subtotal, ship.cost, discount);
   const wallet = await getOrCreateWallet(userId);
 
   return {
@@ -88,6 +94,7 @@ async function previewCheckout(userId, { shippingMethod, addressId }) {
     })),
     shippingMethod: ship.code,
     ...totals,
+    appliedDiscounts: applied, // [{ kind, code, amount, label }]
     walletBalance: wallet.balance,
     sufficientBalance: wallet.balance >= totals.total,
     address: {
@@ -101,8 +108,8 @@ async function previewCheckout(userId, { shippingMethod, addressId }) {
   };
 }
 
-/** Checkout: membuat pesanan satu toko secara atomik. */
-async function checkout(userId, { shippingMethod, addressId }) {
+/** Checkout: membuat pesanan satu toko secara atomik (termasuk diskon Level 4). */
+async function checkout(userId, { shippingMethod, addressId, voucherCode, promoCode }) {
   const ship = SHIPPING_METHODS[shippingMethod];
   if (!ship) throw ApiError.badRequest('Metode pengiriman tidak valid.');
 
@@ -128,7 +135,13 @@ async function checkout(userId, { shippingMethod, addressId }) {
     subtotal += item.product.price * item.quantity;
   }
 
-  const totals = computeOrderTotals(subtotal, ship.cost);
+  // Diskon (Level 4) — validasi voucher/promo terhadap subtotal.
+  const { discount, applied, voucher } = await evaluateDiscounts({ voucherCode, promoCode }, subtotal);
+  const discountInfo = applied.length
+    ? applied.map((a) => `${a.label} (-Rp${a.amount})`).join(', ')
+    : null;
+
+  const totals = computeOrderTotals(subtotal, ship.cost, discount);
   const wallet = await getOrCreateWallet(userId);
   if (wallet.balance < totals.total) {
     throw ApiError.badRequest('Saldo dompet tidak cukup untuk menyelesaikan checkout.');
@@ -148,6 +161,15 @@ async function checkout(userId, { shippingMethod, addressId }) {
       }
     }
 
+    // Klaim kuota voucher AMAN — kondisi usedCount<maxUses (cegah pemakaian melebihi kuota / race).
+    if (voucher) {
+      const claim = await tx.voucher.updateMany({
+        where: { id: voucher.id, usedCount: { lt: voucher.maxUses } },
+        data: { usedCount: { increment: 1 } },
+      });
+      if (claim.count !== 1) throw ApiError.badRequest(`Kuota voucher "${voucher.code}" sudah habis.`);
+    }
+
     // Pemotongan saldo AMAN — kondisi balance>=total.
     const pay = await tx.wallet.updateMany({
       where: { id: wallet.id, balance: { gte: totals.total } },
@@ -162,6 +184,8 @@ async function checkout(userId, { shippingMethod, addressId }) {
         storeId,
         status: ORDER_STATUS.PACKING,
         subtotal: totals.subtotal,
+        discount: totals.discount,
+        discountInfo,
         shippingMethod: ship.code,
         shippingCost: totals.shippingCost,
         tax: totals.tax,
@@ -223,4 +247,33 @@ async function getOrderDetail(userId, orderId) {
   return toOrderDto(order);
 }
 
-module.exports = { previewCheckout, checkout, listOrders, getOrderDetail, toOrderDto, ORDER_INCLUDE };
+/**
+ * Laporan pengeluaran pembeli (Level 4).
+ * Pengeluaran = jumlah `total` pesanan yang BUKAN "Dikembalikan" (yang benar-benar dibayar).
+ */
+async function getSpendingReport(userId) {
+  const orders = await prisma.order.findMany({ where: { buyerId: userId } });
+  const byStatus = {};
+  let totalSpent = 0;
+  let totalDiscount = 0;
+  let countedOrders = 0;
+  for (const o of orders) {
+    byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    if (o.status !== ORDER_STATUS.RETURNED) {
+      totalSpent += o.total;
+      totalDiscount += o.discount;
+      countedOrders += 1;
+    }
+  }
+  return { totalSpent, totalDiscount, orderCount: countedOrders, totalOrders: orders.length, byStatus };
+}
+
+module.exports = {
+  previewCheckout,
+  checkout,
+  listOrders,
+  getOrderDetail,
+  getSpendingReport,
+  toOrderDto,
+  ORDER_INCLUDE,
+};

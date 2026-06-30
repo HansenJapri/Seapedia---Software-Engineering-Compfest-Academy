@@ -34,6 +34,7 @@ router.delete('/cart', ctrl.clearCart);
 router.post('/checkout/preview', validateBody(checkoutSchema), ctrl.previewCheckout);
 router.post('/orders', validateBody(checkoutSchema), ctrl.checkout);
 router.get('/orders', ctrl.listOrders);
+router.get('/report', ctrl.spendingReport); // laporan pengeluaran (Level 4)
 router.get('/orders/:id', ctrl.getOrder);
 
 module.exports = router;

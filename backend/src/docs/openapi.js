@@ -11,15 +11,16 @@ module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'SEAPEDIA API',
-    version: '1.2.0-level3',
+    version: '1.3.0-level4',
     description:
-      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1: pasar publik, auth & peran aktif, ulasan. L2: toko & produk penjual, katalog DB. L3: dompet & top-up, alamat, keranjang SATU TOKO, checkout (PPN 12%, pengurangan stok aman), pesanan + riwayat status. Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual butuh PERAN AKTIF terkait.',
+      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1: pasar publik, auth & peran aktif, ulasan. L2: toko & produk penjual, katalog DB. L3: dompet, alamat, keranjang SATU TOKO, checkout (PPN 12%, stok aman), pesanan. L4: Voucher & Promosi (diskon SEBELUM PPN), penjual memproses pesanan (Sedang Dikemas->Menunggu Pengirim), laporan pengeluaran/pendapatan. Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual/Admin butuh PERAN/akun terkait.',
   },
   servers: [{ url: `http://localhost:${env.port}`, description: 'Local development' }],
   tags: [
     { name: 'Meta' }, { name: 'Auth' }, { name: 'Users' },
     { name: 'Products (Public)' }, { name: 'Stores (Public)' },
-    { name: 'Seller' }, { name: 'Buyer' }, { name: 'Reviews (Public)' },
+    { name: 'Seller' }, { name: 'Buyer' }, { name: 'Discounts (Public)' },
+    { name: 'Admin' }, { name: 'Reviews (Public)' },
   ],
   paths: {
     '/api/health': { get: { tags: ['Meta'], summary: 'Health check', responses: { 200: ok('OK') } } },
@@ -80,6 +81,33 @@ module.exports = {
         tags: ['Seller'], summary: 'Detail pesanan masuk (milik toko sendiri)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: ok('Detail pesanan'), 403: ok('Bukan Penjual'), 404: ok('Bukan pesanan toko Anda') },
+      },
+    },
+    '/api/seller/orders/{id}/process': {
+      post: {
+        tags: ['Seller'], summary: 'Proses pesanan: Sedang Dikemas -> Menunggu Pengirim (Level 4)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: ok('Pesanan diproses'), 400: ok('Status tidak valid'), 404: ok('Bukan pesanan toko Anda') },
+      },
+    },
+    '/api/seller/report': { get: { tags: ['Seller'], summary: 'Laporan pendapatan penjual (Level 4)', responses: { 200: ok('Laporan'), 403: ok('Bukan Penjual') } } },
+    '/api/buyer/report': { get: { tags: ['Buyer'], summary: 'Laporan pengeluaran pembeli (Level 4)', responses: { 200: ok('Laporan'), 403: ok('Bukan Pembeli') } } },
+
+    '/api/discounts': { get: { tags: ['Discounts (Public)'], summary: 'Voucher & promo yang masih berlaku', responses: { 200: ok('Daftar diskon aktif') } } },
+    '/api/admin/vouchers': {
+      get: { tags: ['Admin'], summary: 'Daftar voucher (admin)', responses: { 200: ok('Voucher'), 403: ok('Khusus Admin') } },
+      post: {
+        tags: ['Admin'], summary: 'Buat voucher (kedaluwarsa + kuota pemakaian)',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CreateVoucher' }, example: { code: 'HEMAT10', discountType: 'PERCENT', discountValue: 10, minSpend: 100000, maxDiscount: 50000, expiresAt: '2027-01-01', maxUses: 100 } } } },
+        responses: { 201: ok('Voucher dibuat'), 400: ok('Validasi'), 403: ok('Khusus Admin'), 409: ok('Kode dipakai') },
+      },
+    },
+    '/api/admin/promos': {
+      get: { tags: ['Admin'], summary: 'Daftar promo (admin)', responses: { 200: ok('Promo'), 403: ok('Khusus Admin') } },
+      post: {
+        tags: ['Admin'], summary: 'Buat promo (kedaluwarsa saja)',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CreatePromo' }, example: { code: 'PROMO5', discountType: 'PERCENT', discountValue: 5, expiresAt: '2027-01-01' } } } },
+        responses: { 201: ok('Promo dibuat'), 400: ok('Validasi'), 403: ok('Khusus Admin'), 409: ok('Kode dipakai') },
       },
     },
 
@@ -251,6 +279,33 @@ module.exports = {
         properties: {
           shippingMethod: { type: 'string', enum: ['Instan', 'Hari Berikutnya', 'Reguler'] },
           addressId: { type: 'integer' },
+          voucherCode: { type: 'string', description: 'Opsional (Level 4)' },
+          promoCode: { type: 'string', description: 'Opsional (Level 4)' },
+        },
+      },
+      CreateVoucher: {
+        type: 'object', required: ['code', 'discountType', 'discountValue', 'expiresAt', 'maxUses'],
+        properties: {
+          code: { type: 'string' },
+          description: { type: 'string' },
+          discountType: { type: 'string', enum: ['PERCENT', 'FIXED'] },
+          discountValue: { type: 'integer', description: 'PERCENT: 1..100 ; FIXED: Rupiah' },
+          minSpend: { type: 'integer' },
+          maxDiscount: { type: 'integer', description: 'Batas diskon untuk PERCENT (opsional)' },
+          expiresAt: { type: 'string', format: 'date-time' },
+          maxUses: { type: 'integer', minimum: 1 },
+        },
+      },
+      CreatePromo: {
+        type: 'object', required: ['code', 'discountType', 'discountValue', 'expiresAt'],
+        properties: {
+          code: { type: 'string' },
+          description: { type: 'string' },
+          discountType: { type: 'string', enum: ['PERCENT', 'FIXED'] },
+          discountValue: { type: 'integer' },
+          minSpend: { type: 'integer' },
+          maxDiscount: { type: 'integer' },
+          expiresAt: { type: 'string', format: 'date-time' },
         },
       },
     },

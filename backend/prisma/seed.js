@@ -97,8 +97,28 @@ async function seedBuyerWalletAndAddress(username, topupAmount, address) {
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Seed voucher & promo demo (Level 4). Idempoten via upsert berdasarkan kode. */
+async function seedDiscounts() {
+  const vouchers = [
+    { code: 'HEMAT10', description: 'Diskon 10% (maks Rp50.000)', discountType: 'PERCENT', discountValue: 10, minSpend: 100000, maxDiscount: 50000, expiresAt: new Date(Date.now() + 30 * DAY_MS), maxUses: 100 },
+    { code: 'POTONG25K', description: 'Potongan Rp25.000', discountType: 'FIXED', discountValue: 25000, minSpend: 150000, expiresAt: new Date(Date.now() + 30 * DAY_MS), maxUses: 50 },
+  ];
+  const promos = [
+    { code: 'PROMO5', description: 'Promo spesial 5%', discountType: 'PERCENT', discountValue: 5, expiresAt: new Date(Date.now() + 60 * DAY_MS) },
+    { code: 'NEWUSER20K', description: 'Potongan pengguna baru Rp20.000', discountType: 'FIXED', discountValue: 20000, minSpend: 100000, expiresAt: new Date(Date.now() + 60 * DAY_MS) },
+  ];
+  for (const v of vouchers) {
+    await prisma.voucher.upsert({ where: { code: v.code }, update: {}, create: v });
+  }
+  for (const p of promos) {
+    await prisma.promo.upsert({ where: { code: p.code }, update: {}, create: p });
+  }
+}
+
 async function main() {
-  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2 + 3)...');
+  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2 + 3 + 4)...');
 
   // 1) Master peran non-admin.
   for (const name of NON_ADMIN_ROLES) {
@@ -189,6 +209,9 @@ async function main() {
     postalCode: '40115',
   });
 
+  // 5c) Voucher & promo (Level 4).
+  await seedDiscounts();
+
   // 6) Ulasan aplikasi contoh.
   const reviewCount = await prisma.appReview.count();
   if (reviewCount === 0) {
@@ -210,6 +233,8 @@ async function main() {
   console.log('   - multirole / Multirole123!    (Pembeli + Penjual + Pengemudi — toko "Gadget Corner")');
   console.log('   - dapur / Dapur123!            (Penjual — toko "Dapur Rempah")');
   console.log('   - sport / Sport123!            (Penjual — toko "Sport Aktif")');
+  console.log('   Voucher: HEMAT10 (10%, min 100rb), POTONG25K (-25rb, min 150rb)');
+  console.log('   Promo:   PROMO5 (5%), NEWUSER20K (-20rb, min 100rb)');
 }
 
 main()

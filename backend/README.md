@@ -1,9 +1,10 @@
-# SEAPEDIA — Backend (Level 1 + 2)
+# SEAPEDIA — Backend (Level 1 + 2 + 3)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
 
 - **Level 1:** pasar publik, otentikasi + kesadaran peran (peran aktif), ulasan aplikasi publik.
-- **Level 2:** **toko & produk penjual (CRUD)**, katalog publik berbasis **database** (bukan lagi dummy), endpoint toko publik. Operasi penjual memerlukan **peran aktif "Penjual"** (diverifikasi di server).
+- **Level 2:** **toko & produk penjual (CRUD)**, katalog publik berbasis **database**, endpoint toko publik. Operasi penjual memerlukan **peran aktif "Penjual"**.
+- **Level 3:** **dompet + top-up + riwayat transaksi**, **manajemen alamat**, **keranjang satu toko**, **checkout** (subtotal + ongkir per metode + **PPN 12%** + total, pengurangan stok aman), **pesanan + riwayat status berstempel waktu**, daftar pesanan masuk penjual. Operasi pembeli memerlukan **peran aktif "Pembeli"**.
 
 ## Tech Stack
 
@@ -108,6 +109,28 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 > Endpoint `/api/seller/*` menolak (401/403) bila belum login atau **peran aktif** bukan `Penjual`.
 > Operasi produk di-scope ke pemilik: produk milik penjual lain diperlakukan **404** (cegah IDOR).
 
+### Level 3 — Dompet, Keranjang, Checkout, Pesanan
+
+| Method | Endpoint | Akses | Keterangan |
+|--------|----------|-------|------------|
+| GET | `/api/shipping-methods` | Publik | Metode kirim + tarif + tax rate (0.12) |
+| GET | `/api/buyer/wallet` | Peran aktif **Pembeli** | Saldo + riwayat transaksi |
+| POST | `/api/buyer/wallet/topup` | Peran aktif **Pembeli** | Top-up saldo (simulasi) |
+| GET/POST | `/api/buyer/addresses` | Peran aktif **Pembeli** | Daftar / tambah alamat |
+| PATCH/DELETE | `/api/buyer/addresses/:id` | Peran aktif **Pembeli** | Ubah / hapus alamat sendiri |
+| GET/DELETE | `/api/buyer/cart` | Peran aktif **Pembeli** | Ringkasan / kosongkan keranjang |
+| POST | `/api/buyer/cart/items` | Peran aktif **Pembeli** | Tambah item (tolak **409** bila beda toko) |
+| PATCH/DELETE | `/api/buyer/cart/items/:productId` | Peran aktif **Pembeli** | Ubah jumlah / hapus item |
+| POST | `/api/buyer/checkout/preview` | Peran aktif **Pembeli** | Ringkasan biaya tanpa membuat pesanan |
+| POST | `/api/buyer/orders` | Peran aktif **Pembeli** | Checkout — buat pesanan (status awal Sedang Dikemas) |
+| GET | `/api/buyer/orders` · `/:id` | Peran aktif **Pembeli** | Riwayat & detail pesanan + timeline |
+| GET | `/api/seller/orders` · `/:id` | Peran aktif **Penjual** | Pesanan masuk untuk toko sendiri |
+
+> **Keamanan checkout:** seluruh proses berada dalam satu transaksi DB. Stok dikurangi dengan
+> `updateMany` berkondisi `stock >= qty` (tidak pernah negatif); saldo dipotong berkondisi
+> `balance >= total` (tolak bila kurang). Pesanan, item (snapshot harga), riwayat status, dan
+> transaksi dompet dibuat atomik; keranjang dikosongkan. Pesanan milik user lain → **404** (anti-IDOR).
+
 ## Keputusan Desain (didokumentasikan)
 
 - **Admin sebagai akun terpisah** (`User.isAdmin`), di luar pool multi-peran non-admin. Pemilihan peran aktif hanya untuk Pembeli/Penjual/Pengemudi.
@@ -116,6 +139,11 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 - **Uang = Integer Rupiah** (IDR tanpa satuan sen) → bebas galat floating point. `wallets` adalah placeholder Level 1.
 - **Katalog produk** kini bersumber dari tabel `products` (Level 2). Kontrak endpoint publik tidak berubah dari Level 1 (prinsip Open/Closed) sehingga frontend katalog tetap kompatibel.
 - **Satu penjual satu toko** (`Store.ownerId @unique`) dan **nama toko unik** (`Store.name @unique`) ditegakkan di DB + validasi backend. Pemilihan model ini didokumentasikan; dapat diperluas ke banyak toko per penjual bila dibutuhkan.
+- **Pembayaran satu toko (Level 3):** satu keranjang (`Cart.userId @unique`) menyimpan `storeId` toko aktif; menambah produk dari toko berbeda ditolak **409** sampai keranjang dikosongkan. Tampak di UI & ditegakkan di backend.
+- **PPN 12% (Level 3):** PPN dihitung dari **subtotal barang** (belum termasuk ongkir). `total = subtotal + ongkir + PPN`. **Posisi diskon relatif terhadap PPN** akan diperkenalkan & didokumentasikan di Level 4. Lihat `src/constants/orders.js`.
+- **Ongkos kirim (flat, terdokumentasi):** Instan Rp20.000 · Hari Berikutnya Rp12.000 · Reguler Rp8.000. SLA per metode (untuk refund otomatis) ditetapkan di Level 6.
+- **Status pesanan baku** (tidak diterjemahkan/diubah): `Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan`. Status awal setelah checkout = **Sedang Dikemas**; setiap perubahan dicatat di `OrderStatusHistory` (berstempel waktu).
+- **Uang = Integer Rupiah** di seluruh perhitungan (dompet, harga, ongkir, PPN, total) → bebas galat floating point.
 
 > **Dicadangkan untuk level berikut** (sudah disepakati agar konsisten): pembayaran **satu toko**, **PPN 12%** di checkout, dan status pesanan baku **Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan**.
 
@@ -133,14 +161,16 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 ```
 backend/
 ├─ prisma/
-│  ├─ schema.prisma      # model data (users, roles, user_roles, wallets, stores, products, app_reviews, sessions)
-│  └─ seed.js            # peran + akun demo + toko & produk + ulasan contoh
+│  ├─ schema.prisma      # users, roles, user_roles, wallets(+transactions), addresses, stores,
+│  │                     #   products, carts(+items), orders(+items, +status_history), app_reviews, sessions
+│  └─ seed.js            # peran + akun demo + toko & produk + dompet/alamat pembeli + ulasan
 └─ src/
    ├─ config/            # env, prisma (singleton), session
    ├─ middlewares/       # auth (peran aktif), error, validate
    ├─ utils/             # password (bcrypt), sanitize (escape XSS), ApiError
-   ├─ validators/        # skema Zod (auth, review, store, product)
-   ├─ modules/           # auth | users | roles | products | stores | seller | reviews  (routes → controller → service)
+   ├─ constants/         # orders (status baku, metode kirim, PPN 12%, hitung total)
+   ├─ validators/        # skema Zod (auth, review, store, product, wallet, address, cart, checkout)
+   ├─ modules/           # auth | users | roles | products | stores | seller | buyer | reviews  (routes → controller → service)
    ├─ docs/openapi.js    # spesifikasi Swagger
    ├─ routes/index.js    # mount /api/*
    ├─ app.js             # perakitan Express
@@ -150,4 +180,5 @@ backend/
 ## Status (Backend)
 
 **Level 1:** ✅ Otentikasi + peran aktif (server-side) · ✅ Katalog publik · ✅ Ulasan aman · ✅ Swagger.
-**Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik · ✅ Swagger diperbarui.
+**Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik.
+**Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual · ✅ Swagger diperbarui.

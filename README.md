@@ -6,9 +6,10 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 2 selesai (backend + frontend).**
+> **Status saat ini: Level 3 selesai (backend + frontend).**
 > Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
 > Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
+> Level 3: dompet pembeli + top-up, alamat, keranjang satu toko, checkout (PPN 12%), pesanan + timeline status.
 
 ---
 
@@ -138,6 +139,32 @@ dari database.
 **Aturan ditegakkan:** nama toko unik (DB + backend), penjual hanya mengelola toko & produk sendiri
 (diverifikasi via peran aktif di sesi server), tamu tetap read-only.
 
+## Cakupan Level 3 — Dompet, Keranjang, Checkout
+
+**Backend:** dompet (`/api/buyer/wallet`) + **top-up simulasi** + riwayat transaksi; **alamat** (CRUD);
+**keranjang satu toko** (`/api/buyer/cart`); **checkout** (`/api/buyer/orders`) atomik dengan
+pengurangan stok aman & pemotongan saldo; **pesanan** + riwayat status berstempel waktu; **pesanan
+masuk penjual** (`/api/seller/orders`). Semua endpoint pembeli butuh **peran aktif Pembeli**.
+
+**Frontend:** **Dashboard Pembeli** (saldo, pintasan) + sub-halaman **Dompet** (top-up + riwayat),
+**Alamat** (CRUD), **Pesanan** (daftar + detail + **timeline status**); **tombol keranjang** di
+navbar dengan badge; halaman **Keranjang** (`/keranjang`) & **Checkout** (`/checkout`) dengan
+ringkasan **subtotal + ongkir + PPN 12% + total**; tombol **tambah ke keranjang** di detail produk;
+**pesanan masuk** di Dashboard Penjual.
+
+### Aturan bisnis yang didokumentasikan (Level 3)
+
+- **Pembayaran satu toko (single-store checkout):** satu keranjang hanya berisi produk dari **satu
+  toko**. Menambah produk dari toko lain ditolak (HTTP **409**); UI menawarkan **kosongkan keranjang**
+  lalu tambah ulang. Ditegakkan di backend (`Cart.storeId`) dan tampak di UI (catatan + modal konflik).
+- **PPN dikunci 12%**, dihitung dari **subtotal barang** (di luar ongkir): `total = subtotal + ongkir + PPN`.
+  Posisi **diskon vs PPN** menyusul di Level 4 (akan didokumentasikan saat itu).
+- **Ongkos kirim (flat):** Instan Rp20.000 · Hari Berikutnya Rp12.000 · Reguler Rp8.000.
+- **Checkout aman:** transaksi DB tunggal — stok tidak pernah negatif (kondisi `stock ≥ qty`),
+  saldo wajib cukup (`balance ≥ total`, jika kurang checkout **ditolak**), pesanan + item (snapshot
+  harga) + riwayat status + transaksi dompet dibuat atomik, keranjang dikosongkan.
+- **Status awal pesanan = `Sedang Dikemas`**; tiap perubahan status tercatat berstempel waktu.
+
 ---
 
 ## Aturan bisnis inti (lintas level)
@@ -196,6 +223,19 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
     ditolak **404** (tidak bisa ditembus walau rute/ID diubah dari frontend); endpoint `/api/seller/*`
     menolak **403** bila peran aktif bukan Penjual.
 
+**Level 3 (Pembeli):**
+
+11. Masuk `pembeli`/`Pembeli123!` (saldo & alamat sudah di-seed). Di **Dompet**, lakukan **top-up**
+    (preset/nominal) → saldo & riwayat transaksi bertambah.
+12. Buka detail produk → **Tambah ke keranjang**. Coba tambah produk dari **toko berbeda** → muncul
+    konflik **satu toko** (tawaran kosongkan keranjang). Buka **Keranjang** → ubah jumlah / hapus.
+13. **Checkout**: pilih alamat + metode kirim → ringkasan menampilkan **subtotal, ongkir, PPN 12%,
+    total**. Konfirmasi → pesanan dibuat status **Sedang Dikemas**; saldo terpotong, stok berkurang.
+14. **Saldo kurang:** dengan akun `multirole` (peran Pembeli, saldo lebih kecil), checkout di atas saldo
+    → **ditolak** dengan pesan saldo tidak cukup.
+15. **Pesanan**: lihat daftar & detail + **timeline status berstempel waktu**. Sebagai penjual pemilik
+    toko, lihat pesanan tersebut di **Pesanan masuk**. Pesanan milik pembeli lain → **404**.
+
 ---
 
 ## Struktur repositori
@@ -204,13 +244,15 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 seapedia/
 ├─ backend/          API Express + Prisma + SQLite
 │  ├─ prisma/        schema.prisma, seed.js, migrations/
-│  └─ src/           config, middlewares, modules (auth/users/roles/products/stores/seller/reviews), docs (Swagger)
+│  └─ src/           config, constants, middlewares, validators,
+│  │                 modules (auth/users/roles/products/stores/seller/buyer/reviews), docs (Swagger)
 ├─ frontend/         Aplikasi React + Vite + Tailwind
 │  └─ src/
-│     ├─ components/ ui/ (Button, Input, Card, …), layout/ (Navbar, Footer), reviews/, seller/, guard & modal
-│     ├─ context/    AuthContext (status sesi & aksi auth)
-│     ├─ lib/        api (fetch+cookie), format (Rupiah), roles, cn
-│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Dashboard + dashboards/
+│     ├─ components/ ui/, layout/ (Navbar+keranjang), reviews/, seller/, buyer/, orders/, guard & modal
+│     ├─ context/    AuthContext (sesi & peran aktif), CartContext (badge keranjang)
+│     ├─ lib/        api (fetch+cookie), format (Rupiah), orders (status), roles, cn
+│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout,
+│                    Dashboard + dashboards/ (buyer: dompet/alamat/pesanan, seller: pesanan)
 └─ docs/             Spesifikasi & dokumen desain
 ```
 

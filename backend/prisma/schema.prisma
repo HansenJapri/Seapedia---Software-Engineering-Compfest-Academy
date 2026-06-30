@@ -30,6 +30,7 @@ model User {
   updatedAt    DateTime   @updatedAt
   roles        UserRole[]
   wallet       Wallet?
+  store        Store? // satu penjual mengelola tepat satu toko (Level 2)
 
   @@map("users")
 }
@@ -76,6 +77,39 @@ model AppReview {
   createdAt    DateTime @default(now())
 
   @@map("app_reviews")
+}
+
+/// Toko milik Penjual (Level 2). Nama WAJIB unik (ditegakkan via batasan DB @unique
+/// + validasi backend). Satu penjual mengelola tepat satu toko (ownerId @unique).
+model Store {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  ownerId     Int       @unique
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("stores")
+}
+
+/// Produk milik sebuah toko (Level 2). Harga & stok = Integer (Rupiah / unit).
+/// Sumber katalog publik berpindah dari data dummy (Level 1) ke tabel ini.
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  price       Int // Rupiah (integer, tanpa desimal)
+  stock       Int      @default(0) // tidak boleh negatif (dijaga di service + checkout Level 3)
+  imageColor  String? // warna placeholder thumbnail (opsional)
+  storeId     Int
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([storeId])
+  @@map("products")
 }
 
 /// Penyimpanan sesi (dipakai oleh @quixo3/prisma-session-store) agar sesi bertahan

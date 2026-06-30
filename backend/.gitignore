@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+
+# SQLite database files (the schema/migrations are committed, the data file is not)
+prisma/dev.db
+prisma/dev.db-journal
+*.db
+*.db-journal
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+dist/

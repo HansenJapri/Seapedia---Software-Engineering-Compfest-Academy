@@ -1,0 +1,21 @@
+# Dependencies
+**/node_modules/
+
+# Build output
+**/dist/
+**/dist-ssr/
+
+# Environment files (gunakan *.env.example sebagai acuan)
+**/.env
+**/.env.local
+
+# Database SQLite lokal (skema & migrasi tetap di-commit, file data tidak)
+**/*.db
+**/*.db-journal
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vite/

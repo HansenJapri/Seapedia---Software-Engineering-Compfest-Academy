@@ -1,0 +1,90 @@
+// SEAPEDIA — Prisma schema (Level 1)
+// Database: SQLite (file lokal, tanpa instalasi server). Aman dari SQL Injection karena
+// seluruh akses lewat Prisma Client yang otomatis menggunakan query berparameter.
+//
+// Catatan keputusan desain (didokumentasikan, sesuai izin PDF):
+//  - Admin = akun terpisah/istimewa (flag User.isAdmin), DI LUAR pool multi-peran non-admin.
+//    Pemilihan "peran aktif" hanya berlaku untuk peran non-admin: Pembeli, Penjual, Pengemudi.
+//  - Uang disimpan sebagai Integer Rupiah (IDR tidak punya satuan sen) -> bebas galat floating point.
+//  - Tabel Wallet sudah disiapkan di Level 1 sebagai "titik masuk saldo", dipakai penuh di Level 3.
+//  - Tabel toko/produk/pesanan/diskon dicadangkan untuk Level 2+ agar skema tumbuh bersih.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Akun pengguna. Satu username non-admin dapat memiliki banyak peran (lihat UserRole).
+model User {
+  id           Int        @id @default(autoincrement())
+  username     String     @unique
+  email        String     @unique
+  passwordHash String // bcrypt — plaintext tidak pernah disimpan
+  fullName     String
+  isAdmin      Boolean    @default(false) // true => akun Admin terpisah dari multi-peran
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  roles        UserRole[]
+  wallet       Wallet?
+
+  @@map("users")
+}
+
+/// Master peran non-admin yang tersedia: Pembeli, Penjual, Pengemudi (di-seed).
+model Role {
+  id    Int        @id @default(autoincrement())
+  name  String     @unique
+  users UserRole[]
+
+  @@map("roles")
+}
+
+/// Relasi many-to-many User <-> Role (peran yang DIMILIKI seorang pengguna).
+/// "Peran aktif" TIDAK disimpan di sini — itu hidup di sesi server (req.session.activeRole).
+model UserRole {
+  userId Int
+  roleId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+/// Dompet pembeli — placeholder di Level 1 (balance selalu 0), aktif penuh di Level 3.
+model Wallet {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  balance   Int      @default(0) // Rupiah (integer)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@map("wallets")
+}
+
+/// Ulasan APLIKASI publik (tentang pengalaman memakai situs, BUKAN produk/pesanan).
+/// Boleh dikirim oleh tamu. Komentar di-escape saat ditampilkan agar aman (XSS formal di Level 7).
+model AppReview {
+  id           Int      @id @default(autoincrement())
+  reviewerName String
+  rating       Int // 1..5 (divalidasi di lapisan Zod + service)
+  comment      String
+  createdAt    DateTime @default(now())
+
+  @@map("app_reviews")
+}
+
+/// Penyimpanan sesi (dipakai oleh @quixo3/prisma-session-store) agar sesi bertahan
+/// walau server restart, dan tetap satu database (tanpa dependensi native tambahan).
+model Session {
+  id        String   @id
+  sid       String   @unique
+  data      String
+  expiresAt DateTime
+
+  @@map("sessions")
+}

@@ -1,0 +1,189 @@
+# SEAPEDIA — Marketplace Multi-Penjual
+
+Platform e-commerce yang menghubungkan **penjual, pembeli, dan pengemudi pengiriman** dalam satu
+pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software Engineering Academy**.
+
+- **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
+- **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
+
+> **Status saat ini: Level 1 selesai (backend + frontend).**
+> Pasar publik, otentikasi & kesadaran peran aktif, ulasan aplikasi publik, dan fondasi UI.
+
+---
+
+## Daftar Isi
+
+- [Arsitektur singkat](#arsitektur-singkat)
+- [Prasyarat](#prasyarat)
+- [Menjalankan secara lokal](#menjalankan-secara-lokal)
+- [Akun demo](#akun-demo)
+- [Cakupan Level 1](#cakupan-level-1)
+- [Aturan bisnis inti](#aturan-bisnis-inti-lintas-level)
+- [Catatan keamanan](#catatan-keamanan-fondasi-level-1)
+- [Panduan uji Level 1](#panduan-uji-level-1-end-to-end)
+- [Struktur repositori](#struktur-repositori)
+
+---
+
+## Arsitektur singkat
+
+```
+┌──────────────────────────┐         cookie sesi httpOnly          ┌──────────────────────────┐
+│  Frontend (Vite : 5173)  │  ───────────────────────────────────▶ │  Backend API (: 4000)    │
+│  React + Tailwind        │   fetch(credentials:'include') + CORS  │  Express + Prisma + SQLite│
+└──────────────────────────┘ ◀───────────────────────────────────  └──────────────────────────┘
+```
+
+- **Peran aktif disimpan di sesi server** (`req.session.activeRole`), bukan di klien — otorisasi tidak
+  bisa dipalsukan dari frontend.
+- **Uang = INTEGER Rupiah** (tanpa desimal) di seluruh sistem.
+- Amplop respons API konsisten: `{ success, message?, data?, errors? }`.
+
+---
+
+## Prasyarat
+
+- **Node.js 18+** dan **npm**.
+- Tidak perlu server database — SQLite berupa file lokal.
+
+---
+
+## Menjalankan secara lokal
+
+Jalankan **dua terminal** (backend & frontend).
+
+### 1) Backend (`http://localhost:4000`)
+
+```bash
+cd backend
+npm install
+cp .env.example .env        # Windows: copy .env.example .env
+#   -> ganti SESSION_SECRET dengan string acak panjang
+npx prisma migrate dev --name init   # buat DB + tabel, seed otomatis akun demo
+npm start                   # atau: npm run dev (auto-reload)
+```
+
+Dokumentasi API interaktif (Swagger): `http://localhost:4000/api/docs`
+
+### 2) Frontend (`http://localhost:5173`)
+
+```bash
+cd frontend
+npm install
+# (opsional) cp .env.example .env  -> ubah VITE_API_BASE_URL bila backend bukan di :4000
+npm run dev
+```
+
+Buka `http://localhost:5173`.
+
+> **Catatan CORS:** backend hanya mengizinkan origin frontend dari `CLIENT_ORIGIN`
+> (default `http://localhost:5173`). Jika frontend dijalankan di port lain, sesuaikan
+> `CLIENT_ORIGIN` di `backend/.env` agar cookie sesi terkirim.
+
+---
+
+## Akun demo
+
+Dibuat otomatis oleh seed (`backend/prisma/seed.js`).
+
+| Username    | Password        | Peran                              |
+| ----------- | --------------- | ---------------------------------- |
+| `admin`     | `Admin123!`     | Admin (akun terpisah)              |
+| `pembeli`   | `Pembeli123!`   | Pembeli                            |
+| `penjual`   | `Penjual123!`   | Penjual                            |
+| `pengemudi` | `Pengemudi123!` | Pengemudi                          |
+| `multirole` | `Multirole123!` | Pembeli + Penjual + Pengemudi      |
+
+**Membuat akun Admin:** Admin tidak dibuat lewat registrasi publik. Tambahkan entri ber-`isAdmin`
+di `backend/prisma/seed.js` lalu jalankan `npm run seed` di folder `backend`.
+
+---
+
+## Cakupan Level 1
+
+**Frontend (folder `frontend/`):**
+
+- Beranda yang jelas mengomunikasikan **marketplace multi-penjual** (bukan toko tunggal).
+- Katalog produk & halaman detail **read-only** untuk tamu (`GET /api/products`).
+- **Registrasi, login, logout** dengan penanganan error per-field.
+- **Modal pemilihan peran aktif** yang wajib bila pengguna punya >1 peran non-admin
+  (`needsRoleSelection`), serta **pengalih peran** di menu profil.
+- **Dashboard ringkasan** peka peran (peran dimiliki + peran aktif + placeholder saldo dari
+  `GET /api/users/dashboard-summary`) dan **4 dashboard placeholder** (Pembeli/Penjual/Pengemudi/Admin).
+- **Ulasan aplikasi publik** (form rating 1–5 + komentar, dapat dikirim tamu) — komentar dirender
+  sebagai **teks biasa yang aman**.
+- **Komponen reusable** (Button, Input, Card, Navbar, Footer, dll.), **AuthContext**, dan
+  **ProtectedRoute berbasis peran aktif**; navigasi responsif yang berbeda untuk tamu vs login.
+
+**Backend (folder `backend/`)** — sudah ada & teruji: otentikasi + peran aktif (server-side),
+katalog publik, ulasan aman, Swagger. Lihat [`backend/README.md`](backend/README.md).
+
+---
+
+## Aturan bisnis inti (lintas level)
+
+Aturan ini dijaga konsisten di frontend & backend, sebagian baru aktif penuh di level berikutnya:
+
+- **Otorisasi mengikuti peran aktif** pada sesi server (bukan sekadar daftar peran). Admin = akun
+  terpisah (`isAdmin`), di luar pool multi-peran non-admin.
+- **Tamu** hanya boleh menelusuri katalog/detail/ulasan; tidak boleh checkout atau membuka dashboard privat.
+- **Pembayaran satu toko (single-store checkout):** satu keranjang hanya berisi produk dari satu toko
+  _(ditegakkan mulai Level 3)_.
+- **PPN dikunci 12%** pada perhitungan checkout _(Level 3+)_.
+- Metode pengiriman: **Instan, Hari Berikutnya, Reguler** _(Level 3+)_.
+- **Status pesanan baku (tidak diterjemahkan/diubah):**
+  `Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan` _(Level 3+)_.
+
+---
+
+## Catatan keamanan (fondasi Level 1)
+
+Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
+
+- **SQL Injection:** seluruh akses DB lewat Prisma (query berparameter) — tanpa SQL string mentah.
+- **XSS:** nama & komentar ulasan **di-escape di server** saat output; frontend mendekode lalu
+  merender via React sebagai **teks** (tidak pernah dieksekusi) sehingga aman sekaligus tampil benar.
+- **Hashing:** bcrypt 10 rounds; kata sandi plaintext tidak pernah disimpan.
+- **Sesi:** cookie `httpOnly` + `sameSite=lax`; **regenerasi ID sesi saat login** (anti session-fixation);
+  logout menghancurkan sesi.
+- **Otorisasi server-side:** middleware memverifikasi peran aktif di backend; mengubah rute di frontend
+  tidak menembus proteksi.
+- **Validasi:** Zod menolak input tidak valid sebelum mencapai logika bisnis (pesan error per-field).
+
+---
+
+## Panduan uji Level 1 (end-to-end)
+
+1. **Tamu:** buka beranda → telusuri **Produk** → buka detail salah satu produk (read-only).
+2. **Ulasan publik:** di beranda bagian **Ulasan**, kirim ulasan (nama + rating + komentar) tanpa login.
+   Coba kirim komentar berisi `<script>alert(1)</script>` — akan tampil sebagai teks biasa, tidak dieksekusi.
+3. **Login multi-peran:** klik **Masuk** → gunakan akun `multirole` (tombol isi-otomatis tersedia) →
+   muncul **modal pemilihan peran aktif** → pilih salah satu → diarahkan ke dashboard peran tsb.
+4. **Pengalih peran:** dari menu profil (kanan atas), ganti **peran aktif**; perhatikan badge peran aktif berubah.
+5. **Proteksi peran:** saat peran aktif `Penjual`, buka manual `/(dashboard/pembeli)` → ditolak & diarahkan
+   ke ringkasan dashboard dengan notifikasi "Akses ditolak". Endpoint privat juga menolak (401/403) di server.
+6. **Logout:** sesi dihapus; mencoba membuka dashboard kembali mengarahkan ke halaman masuk.
+
+---
+
+## Struktur repositori
+
+```
+seapedia/
+├─ backend/          API Express + Prisma + SQLite (Level 1 — sudah ada & teruji)
+│  ├─ prisma/        schema.prisma, seed.js, migrations/
+│  └─ src/           config, middlewares, modules (auth/users/roles/products/reviews), docs (Swagger)
+├─ frontend/         Aplikasi React + Vite + Tailwind
+│  └─ src/
+│     ├─ components/ ui/ (Button, Input, Card, …), layout/ (Navbar, Footer), reviews/, guard & modal
+│     ├─ context/    AuthContext (status sesi & aksi auth)
+│     ├─ lib/        api (fetch+cookie), format (Rupiah), roles, cn
+│     └─ pages/      Home, Produk, Detail, Masuk, Daftar, Dashboard + dashboards/
+└─ docs/             Spesifikasi & dokumen desain
+```
+
+---
+
+## Lisensi
+
+Proyek edukasi untuk COMPFEST 18 SEA — bukan platform komersial.

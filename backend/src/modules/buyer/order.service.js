@@ -18,7 +18,7 @@ const {
 const { getOrCreateWallet } = require('./wallet.service');
 const { evaluateDiscounts } = require('../discounts/discount.service');
 
-function toOrderDto(order, { includeBuyer = false } = {}) {
+function toOrderDto(order, { includeBuyer = false, includeDriver = false } = {}) {
   return {
     id: order.id,
     status: order.status,
@@ -29,11 +29,13 @@ function toOrderDto(order, { includeBuyer = false } = {}) {
     shippingCost: order.shippingCost,
     tax: order.tax,
     total: order.total,
+    driverEarning: order.driverEarning,
     recipientName: order.recipientName,
     phone: order.phone,
     shippingAddress: order.shippingAddress,
     store: order.store ? { id: order.store.id, name: order.store.name } : undefined,
     buyer: includeBuyer && order.buyer ? { id: order.buyer.id, fullName: order.buyer.fullName, username: order.buyer.username } : undefined,
+    driver: includeDriver && order.driver ? { id: order.driver.id, fullName: order.driver.fullName, username: order.driver.username } : undefined,
     items: (order.items || []).map((it) => ({
       productId: it.productId,
       productName: it.productName,
@@ -54,6 +56,7 @@ function toOrderDto(order, { includeBuyer = false } = {}) {
 
 const ORDER_INCLUDE = {
   store: { select: { id: true, name: true } },
+  driver: { select: { id: true, fullName: true, username: true } },
   items: true,
   statusHistory: { orderBy: { createdAt: 'asc' } },
 };
@@ -233,7 +236,7 @@ async function listOrders(userId) {
     orderBy: { createdAt: 'desc' },
     include: ORDER_INCLUDE,
   });
-  return orders.map((o) => toOrderDto(o));
+  return orders.map((o) => toOrderDto(o, { includeDriver: true }));
 }
 
 async function getOrderDetail(userId, orderId) {
@@ -244,7 +247,7 @@ async function getOrderDetail(userId, orderId) {
     include: ORDER_INCLUDE,
   });
   if (!order) throw ApiError.notFound('Pesanan tidak ditemukan.');
-  return toOrderDto(order);
+  return toOrderDto(order, { includeDriver: true });
 }
 
 /**

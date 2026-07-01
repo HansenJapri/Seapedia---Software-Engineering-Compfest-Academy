@@ -25,6 +25,16 @@ async function dashboardSummary(req, res, next) {
       walletBalance = wallet?.balance ?? 0;
     }
 
+    // Penghasilan pengemudi nyata (Level 5): Σ driverEarning pesanan selesai.
+    let driverEarnings = 0;
+    if (owned.includes('Pengemudi')) {
+      const agg = await prisma.order.aggregate({
+        where: { driverId: user.id, status: 'Pesanan Selesai' },
+        _sum: { driverEarning: true },
+      });
+      driverEarnings = agg._sum.driverEarning ?? 0;
+    }
+
     res.json({
       success: true,
       data: {
@@ -36,10 +46,10 @@ async function dashboardSummary(req, res, next) {
         availableDashboards,
         financialSummary: {
           walletBalance,
-          sellerEarnings: 0, // nyata di Level 4
-          driverEarnings: 0, // nyata di Level 5
+          sellerEarnings: 0, // ditampilkan lengkap di dashboard Penjual (laporan Level 4)
+          driverEarnings,
           currency: 'IDR',
-          note: 'Saldo dompet Pembeli sudah nyata (Level 3). Pendapatan Penjual/Pengemudi menyusul di Level 4/5.',
+          note: 'Saldo dompet Pembeli & penghasilan Pengemudi sudah nyata. Pendapatan Penjual ada di dashboard Penjual.',
         },
       },
     });

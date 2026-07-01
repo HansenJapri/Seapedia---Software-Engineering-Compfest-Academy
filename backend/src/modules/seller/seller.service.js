@@ -15,6 +15,7 @@ const SELLER_ORDER_INCLUDE = {
   items: true,
   statusHistory: { orderBy: { createdAt: 'asc' } },
   buyer: { select: { id: true, fullName: true, username: true } },
+  driver: { select: { id: true, fullName: true, username: true } },
   store: { select: { id: true, name: true } },
 };
 
@@ -157,7 +158,7 @@ async function getIncomingOrders(userId) {
   });
   return {
     store: { id: store.id, name: store.name },
-    orders: orders.map((o) => toOrderDto(o, { includeBuyer: true })),
+    orders: orders.map((o) => toOrderDto(o, { includeBuyer: true, includeDriver: true })),
   };
 }
 
@@ -170,7 +171,7 @@ async function getIncomingOrderDetail(userId, orderId) {
     include: SELLER_ORDER_INCLUDE,
   });
   if (!order) throw ApiError.notFound('Pesanan tidak ditemukan.');
-  return toOrderDto(order, { includeBuyer: true });
+  return toOrderDto(order, { includeBuyer: true, includeDriver: true });
 }
 
 /**

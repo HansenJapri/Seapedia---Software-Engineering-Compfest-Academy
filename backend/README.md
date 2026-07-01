@@ -1,4 +1,4 @@
-# SEAPEDIA — Backend (Level 1–6)
+# SEAPEDIA — Backend (Level 1–7)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
 
@@ -8,6 +8,7 @@ API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Ac
 - **Level 4:** **Voucher & Promosi** (kedaluwarsa + kuota), **diskon di checkout** (dipotong **sebelum PPN**), endpoint **admin** buat/lihat diskon, penjual **memproses pesanan** (Sedang Dikemas → Menunggu Pengirim), **laporan** pengeluaran pembeli & pendapatan penjual.
 - **Level 5:** **alur Pengemudi** — cari pekerjaan (hanya pesanan **Menunggu Pengirim**), **ambil** (→ Sedang Dikirim, anti double-take), **konfirmasi selesai** (→ Pesanan Selesai), dashboard **penghasilan** (80% ongkir), riwayat. Pembeli & Penjual melacak pengemudi + timeline. Operasi memerlukan **peran aktif "Pengemudi"**.
 - **Level 6:** **pemantauan Admin** (pengguna/toko/produk/pesanan/voucher/promo/pengiriman/pesanan terlambat), **manajemen Voucher/Promo lengkap** (buat/aktif-nonaktif/hapus), **SLA per metode kirim** + **pengembalian dana otomatis** pesanan terlambat (→ Dikembalikan, refund ke dompet, stok dipulihkan, **idempoten**), dan **simulasi "maju hari"**. Khusus akun **Admin**.
+- **Level 7:** **penguatan & audit keamanan** — anti SQLi (Prisma parameterized), anti XSS (escape ulasan + React), validasi Zod field wajib, sesi httpOnly + logout + kedaluwarsa terdokumentasi, **RBAC server-side** & anti-IDOR, **header keamanan** (`middlewares/security.js`). Dokumen lengkap: [`../docs/SECURITY.md`](../docs/SECURITY.md).
 
 ## Tech Stack
 
@@ -219,14 +220,16 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 
 > **Dicadangkan untuk level berikut** (sudah disepakati agar konsisten): pembayaran **satu toko**, **PPN 12%** di checkout, dan status pesanan baku **Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan**.
 
-## Catatan Keamanan (fondasi Level 1; diperdalam di Level 7)
+## Catatan Keamanan (diaudit di Level 7 — detail: [`../docs/SECURITY.md`](../docs/SECURITY.md))
 
 - **SQL Injection:** seluruh akses DB lewat Prisma (query berparameter) — tidak ada SQL string mentah.
-- **XSS:** nama & komentar ulasan di-escape saat output (lihat `utils/sanitize.js`).
+- **XSS:** nama & komentar ulasan di-escape saat output (`utils/sanitize.js`) + didecode aman di klien; semua konten dirender React (auto-escape).
+- **Validasi input (Zod):** email, telepon, rating, kuantitas, harga, stok, diskon — input tak valid ditolak `400` per-field.
 - **Hashing:** bcrypt 10 rounds; plaintext tidak pernah disimpan.
-- **Sesi:** cookie `httpOnly` + `sameSite=lax`; **regenerasi ID sesi saat login** (anti session-fixation); logout menghancurkan sesi.
-- **Otorisasi:** `requireActiveRole(...)` & `requireAdmin` memverifikasi peran **di server**.
-- **Validasi input:** Zod menolak input tidak valid sebelum mencapai logika bisnis.
+- **Sesi:** cookie `httpOnly` + `sameSite=lax` + `secure`(prod); **regenerasi ID sesi saat login** (anti session-fixation); logout menghancurkan sesi; **kedaluwarsa 7 hari (rolling)** terdokumentasi.
+- **RBAC server-side:** `requireAuth` / `requireActiveRole(...)` / `requireAdmin` memverifikasi peran **aktif di sesi** — bukan klaim UI.
+- **IDOR:** resource privat di-scope ke pemilik → milik orang lain `404`/`403`.
+- **Header keamanan:** `middlewares/security.js` (nosniff, DENY frame, referrer, dll.); `x-powered-by` mati; CORS terkunci.
 
 ## Struktur Proyek
 
@@ -240,7 +243,7 @@ backend/
 │  └─ seed.js            # + pesanan demo "Menunggu Pengirim" agar pengemudi punya pekerjaan
 └─ src/
    ├─ config/            # env, prisma (singleton), session
-   ├─ middlewares/       # auth (peran aktif), error, validate
+   ├─ middlewares/       # auth (peran aktif), security (header), error, validate
    ├─ utils/             # password (bcrypt), sanitize (escape XSS), ApiError
    ├─ constants/         # orders (status baku, metode kirim, PPN 12%, hitung total + diskon)
    ├─ validators/        # skema Zod (auth, review, store, product, wallet, address, cart, checkout, discount)
@@ -258,4 +261,5 @@ backend/
 **Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual.
 **Level 4:** ✅ Voucher & Promo (kedaluwarsa/kuota) · ✅ Diskon di checkout (sebelum PPN) · ✅ Endpoint admin buat/lihat · ✅ Penjual proses pesanan (Sedang Dikemas → Menunggu Pengirim) · ✅ Laporan pembeli & penjual.
 **Level 5:** ✅ Pekerjaan pengiriman (hanya Menunggu Pengirim) · ✅ Ambil (Sedang Dikirim, anti double-take) · ✅ Selesai (Pesanan Selesai) · ✅ Penghasilan 80% ongkir + riwayat · ✅ Pelacakan Pembeli/Penjual.
-**Level 6:** ✅ Pemantauan Admin · ✅ Voucher/Promo lengkap (aktif-nonaktif/hapus) · ✅ SLA per metode · ✅ Refund otomatis idempoten (dompet+stok+status) · ✅ Simulasi maju hari · ✅ Swagger diperbarui.
+**Level 6:** ✅ Pemantauan Admin · ✅ Voucher/Promo lengkap (aktif-nonaktif/hapus) · ✅ SLA per metode · ✅ Refund otomatis idempoten (dompet+stok+status) · ✅ Simulasi maju hari.
+**Level 7:** ✅ Audit SQLi/XSS/validasi · ✅ Sesi+logout+kedaluwarsa · ✅ RBAC server-side & anti-IDOR (diaudit) · ✅ Header keamanan · ✅ Dokumentasi keamanan ([SECURITY.md](../docs/SECURITY.md)) + data demo final.

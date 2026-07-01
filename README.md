@@ -6,13 +6,14 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 6 selesai (backend + frontend).**
+> **Status saat ini: Level 7 selesai (backend + frontend) — SEMUA 7 LEVEL SELESAI.**
 > Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
 > Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
 > Level 3: dompet pembeli + top-up, alamat, keranjang satu toko, checkout (PPN 12%), pesanan + timeline status.
 > Level 4: voucher & promosi (diskon di checkout, sebelum PPN), penjual memproses pesanan, laporan pembeli & penjual.
 > Level 5: alur pengemudi — cari/ambil/selesaikan pekerjaan pengiriman, penghasilan (80% ongkir), pelacakan.
 > Level 6: pemantauan admin, manajemen voucher/promo lengkap, SLA + refund otomatis pesanan terlambat, simulasi maju waktu.
+> Level 7: penguatan keamanan (SQLi, XSS, validasi, sesi, RBAC, IDOR, header) + dokumentasi & data demo final.
 
 ---
 
@@ -235,6 +236,28 @@ tombol **Maju 1 hari / Proses terlambat / Reset**), dan **Admin → Voucher & Pr
 - **Simulasi waktu:** admin memicu **Maju 1 hari** (offset +1, lalu jalankan refund) / **Proses terlambat** /
   **Reset** — cara mensimulasikan "hari berikutnya" tanpa menunggu waktu nyata.
 
+## Cakupan Level 7 — Penguatan Keamanan & Penyelesaian
+
+Fondasi keamanan diterapkan sejak Level 1 dan **diaudit menyeluruh** di Level 7. Rincian lengkap +
+kasus uji ada di **[`docs/SECURITY.md`](docs/SECURITY.md)**. Ringkas:
+
+- **SQL Injection:** seluruh akses DB via Prisma (query berparameter) — payload SQL di login/ulasan
+  diperlakukan sebagai teks (login → `401`, bukan bypass/500).
+- **XSS:** semua konten dirender React (auto-escape, tanpa `dangerouslySetInnerHTML`); ulasan tamu
+  di-escape di server + didecode aman di klien. Payload `<script>` tampil sebagai teks inert.
+- **Validasi input (Zod):** email, telepon, rating, kuantitas, harga, stok, diskon — input tak valid
+  ditolak `400` dengan pesan per-field.
+- **Sesi & logout:** cookie `httpOnly`+`sameSite`+`secure`(prod), regenerasi ID saat login, logout
+  menghancurkan sesi; **kedaluwarsa 7 hari (rolling)** — terdokumentasi di `config/session.js`.
+- **RBAC server-side:** otorisasi mengikuti **peran aktif di sesi** (bukan UI); `/api/admin/*` khusus
+  Admin; mengubah rute frontend tidak menembus proteksi (API tetap `401/403`).
+- **IDOR:** resource privat di-scope ke pemilik → milik orang lain `404`/`403`.
+- **Header keamanan:** `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dll.
+  (`middlewares/security.js`); `x-powered-by` dimatikan; CORS dikunci ke origin frontend.
+
+> **Data demo & dokumentasi final:** akun semua peran di-seed (lihat tabel di atas), dokumentasi API
+> interaktif di `/api/docs` (Swagger/OpenAPI), dan panduan uji end-to-end (langkah 1–25) di bawah.
+
 ---
 
 ## Aturan bisnis inti (lintas level)
@@ -337,6 +360,16 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
     untuk mengembalikan waktu.
 25. **Voucher & Promo**: **Admin → Kelola diskon** → buat, **nonaktifkan/aktifkan**, atau **hapus**; kode
     nonaktif tidak muncul di daftar publik/checkout.
+
+**Level 7 (Keamanan):**
+
+26. **XSS:** kirim ulasan berisi `<script>alert(1)</script>` di beranda → tampil sebagai teks biasa,
+    tidak ada dialog, tata letak utuh.
+27. **SQLi:** login dengan username `' OR '1'='1` → **gagal `401`** (tidak menembus). **Validasi:** kirim
+    rating 9 / telepon `abc` / harga negatif → **ditolak `400`** dengan pesan jelas.
+28. **RBAC/IDOR (server-side):** dengan alat seperti `curl`/Swagger, akses `/api/seller/*` sebagai Pembeli
+    → `403`; akses pesanan/produk milik orang lain → `404`; `/api/admin/*` sebagai non-admin → `403`.
+    **Sesi:** setelah **logout**, `GET /api/auth/me` → `401`. Detail & matriks uji: [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ---
 

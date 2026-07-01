@@ -22,13 +22,24 @@ export default function OrderDetailView({ order, perspective = 'buyer', actionSl
             <span className="text-xs text-slate-400">{formatDateTime(order.createdAt)}</span>
           </div>
           <div className="mt-3 grid gap-1 text-sm text-slate-600 sm:grid-cols-2">
-            {perspective === 'buyer' && order.store && (
-              <p>Toko: <span className="font-medium text-slate-800">{order.store.name}</span></p>
+            {perspective !== 'seller' && order.store && (
+              <p>Toko{perspective === 'driver' ? ' (ambil dari)' : ''}: <span className="font-medium text-slate-800">{order.store.name}</span></p>
             )}
-            {perspective === 'seller' && order.buyer && (
-              <p>Pembeli: <span className="font-medium text-slate-800">{order.buyer.fullName}</span></p>
+            {perspective !== 'buyer' && order.buyer && (
+              <p>Pembeli{perspective === 'driver' ? ' (antar ke)' : ''}: <span className="font-medium text-slate-800">{order.buyer.fullName}</span></p>
             )}
             <p>Pengiriman: <span className="font-medium text-slate-800">{order.shippingMethod}</span></p>
+            {order.driver && perspective !== 'driver' && (
+              <p>Pengirim: <span className="font-medium text-slate-800">{order.driver.fullName}</span></p>
+            )}
+            {perspective === 'driver' && (
+              <p>
+                Penghasilan: <span className="font-medium text-emerald-600">
+                  {formatRupiah(order.status === 'Pesanan Selesai' ? order.driverEarning : order.estimatedEarning)}
+                </span>
+                {order.status !== 'Pesanan Selesai' && <span className="text-xs text-slate-400"> (estimasi)</span>}
+              </p>
+            )}
           </div>
           {actionSlot && <div className="mt-4 border-t border-slate-100 pt-4">{actionSlot}</div>}
         </Card>

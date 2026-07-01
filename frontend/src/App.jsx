@@ -21,6 +21,9 @@ import SellerDashboard from './pages/dashboards/SellerDashboard.jsx';
 import SellerOrdersPage from './pages/dashboards/seller/SellerOrdersPage.jsx';
 import SellerOrderDetailPage from './pages/dashboards/seller/SellerOrderDetailPage.jsx';
 import DriverDashboard from './pages/dashboards/DriverDashboard.jsx';
+import DriverJobsPage from './pages/dashboards/driver/DriverJobsPage.jsx';
+import DriverJobDetailPage from './pages/dashboards/driver/DriverJobDetailPage.jsx';
+import DriverHistoryPage from './pages/dashboards/driver/DriverHistoryPage.jsx';
 import AdminDashboard from './pages/dashboards/AdminDashboard.jsx';
 import AdminDiscountsPage from './pages/dashboards/admin/AdminDiscountsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -135,6 +138,30 @@ export default function App() {
             element={
               <ProtectedRoute allow="Pengemudi">
                 <DriverDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/pengemudi/cari"
+            element={
+              <ProtectedRoute allow="Pengemudi">
+                <DriverJobsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/pengemudi/pekerjaan/:id"
+            element={
+              <ProtectedRoute allow="Pengemudi">
+                <DriverJobDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/pengemudi/riwayat"
+            element={
+              <ProtectedRoute allow="Pengemudi">
+                <DriverHistoryPage />
               </ProtectedRoute>
             }
           />

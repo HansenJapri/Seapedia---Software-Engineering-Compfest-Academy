@@ -11,16 +11,16 @@ module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'SEAPEDIA API',
-    version: '1.3.0-level4',
+    version: '1.4.0-level5',
     description:
-      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1: pasar publik, auth & peran aktif, ulasan. L2: toko & produk penjual, katalog DB. L3: dompet, alamat, keranjang SATU TOKO, checkout (PPN 12%, stok aman), pesanan. L4: Voucher & Promosi (diskon SEBELUM PPN), penjual memproses pesanan (Sedang Dikemas->Menunggu Pengirim), laporan pengeluaran/pendapatan. Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual/Admin butuh PERAN/akun terkait.',
+      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1–L4: pasar publik, auth & peran aktif, toko/produk, dompet & keranjang SATU TOKO, checkout (PPN 12%), diskon (Voucher/Promo), pemrosesan pesanan penjual, laporan. L5: alur Pengemudi — cari pekerjaan (hanya "Menunggu Pengirim"), ambil (→ Sedang Dikirim), konfirmasi selesai (→ Pesanan Selesai), penghasilan (80% ongkir). Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual/Pengemudi/Admin butuh PERAN/akun terkait.',
   },
   servers: [{ url: `http://localhost:${env.port}`, description: 'Local development' }],
   tags: [
     { name: 'Meta' }, { name: 'Auth' }, { name: 'Users' },
     { name: 'Products (Public)' }, { name: 'Stores (Public)' },
-    { name: 'Seller' }, { name: 'Buyer' }, { name: 'Discounts (Public)' },
-    { name: 'Admin' }, { name: 'Reviews (Public)' },
+    { name: 'Seller' }, { name: 'Buyer' }, { name: 'Driver' },
+    { name: 'Discounts (Public)' }, { name: 'Admin' }, { name: 'Reviews (Public)' },
   ],
   paths: {
     '/api/health': { get: { tags: ['Meta'], summary: 'Health check', responses: { 200: ok('OK') } } },
@@ -92,6 +92,32 @@ module.exports = {
     },
     '/api/seller/report': { get: { tags: ['Seller'], summary: 'Laporan pendapatan penjual (Level 4)', responses: { 200: ok('Laporan'), 403: ok('Bukan Penjual') } } },
     '/api/buyer/report': { get: { tags: ['Buyer'], summary: 'Laporan pengeluaran pembeli (Level 4)', responses: { 200: ok('Laporan'), 403: ok('Bukan Pembeli') } } },
+
+    '/api/driver/jobs': { get: { tags: ['Driver'], summary: 'Pekerjaan tersedia (hanya "Menunggu Pengirim", belum diambil)', responses: { 200: ok('Daftar pekerjaan'), 403: ok('Bukan Pengemudi') } } },
+    '/api/driver/jobs/{id}': {
+      get: {
+        tags: ['Driver'], summary: 'Detail pekerjaan (tersedia atau milik pengemudi ini)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: ok('Detail'), 404: ok('Tidak tersedia / sudah diambil') },
+      },
+    },
+    '/api/driver/jobs/{id}/take': {
+      post: {
+        tags: ['Driver'], summary: 'Ambil pekerjaan → Sedang Dikirim (atomik, cegah double-take)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: ok('Diambil'), 409: ok('Sudah diambil pengemudi lain') },
+      },
+    },
+    '/api/driver/jobs/{id}/complete': {
+      post: {
+        tags: ['Driver'], summary: 'Konfirmasi selesai → Pesanan Selesai (+ penghasilan 80% ongkir)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: ok('Selesai'), 400: ok('Status tidak valid'), 404: ok('Bukan pekerjaan Anda') },
+      },
+    },
+    '/api/driver/active': { get: { tags: ['Driver'], summary: 'Pekerjaan aktif pengemudi (Sedang Dikirim)', responses: { 200: ok('Aktif'), 403: ok('Bukan Pengemudi') } } },
+    '/api/driver/history': { get: { tags: ['Driver'], summary: 'Riwayat pengiriman selesai', responses: { 200: ok('Riwayat'), 403: ok('Bukan Pengemudi') } } },
+    '/api/driver/report': { get: { tags: ['Driver'], summary: 'Penghasilan pengemudi (Σ 80% ongkir pesanan selesai)', responses: { 200: ok('Laporan'), 403: ok('Bukan Pengemudi') } } },
 
     '/api/discounts': { get: { tags: ['Discounts (Public)'], summary: 'Voucher & promo yang masih berlaku', responses: { 200: ok('Daftar diskon aktif') } } },
     '/api/admin/vouchers': {

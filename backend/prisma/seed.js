@@ -8,6 +8,7 @@
  */
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
+const { SHIPPING_METHODS, ORDER_STATUS, computeOrderTotals } = require('../src/constants/orders');
 
 const prisma = new PrismaClient();
 
@@ -117,8 +118,61 @@ async function seedDiscounts() {
   }
 }
 
+/**
+ * Seed satu pesanan demo yang SUDAH diproses penjual (status "Menunggu Pengirim"),
+ * agar dashboard Pengemudi langsung punya satu pekerjaan tersedia (Level 5). Idempoten:
+ * hanya dibuat bila belum ada pesanan sama sekali.
+ */
+async function seedDemoOrder() {
+  const count = await prisma.order.count();
+  if (count > 0) return;
+
+  const buyer = await prisma.user.findUnique({ where: { username: 'pembeli' } });
+  const store = await prisma.store.findUnique({ where: { name: 'Distro Nusantara' }, include: { products: true } });
+  const address = buyer && (await prisma.address.findFirst({ where: { userId: buyer.id } }));
+  if (!buyer || !store || !address || store.products.length === 0) return;
+
+  const product = store.products[0];
+  const qty = 1;
+  const subtotal = product.price * qty;
+  const { tax, total, shippingCost } = computeOrderTotals(subtotal, SHIPPING_METHODS.Reguler.cost, 0);
+  const wallet = await prisma.wallet.findUnique({ where: { userId: buyer.id } });
+  if (!wallet || wallet.balance < total) return;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.product.update({ where: { id: product.id }, data: { stock: { decrement: qty } } });
+    const order = await tx.order.create({
+      data: {
+        buyerId: buyer.id,
+        storeId: store.id,
+        status: ORDER_STATUS.WAITING_COURIER, // sudah diproses penjual
+        subtotal,
+        discount: 0,
+        shippingMethod: 'Reguler',
+        shippingCost,
+        tax,
+        total,
+        recipientName: address.recipientName,
+        phone: address.phone,
+        shippingAddress: `${address.fullAddress}, ${address.city}${address.postalCode ? ' ' + address.postalCode : ''}`,
+        items: { create: [{ productId: product.id, productName: product.name, price: product.price, quantity: qty, subtotal }] },
+        statusHistory: {
+          create: [
+            { status: ORDER_STATUS.PACKING, note: 'Pesanan dibuat (data demo).' },
+            { status: ORDER_STATUS.WAITING_COURIER, note: 'Diproses penjual; menunggu pengirim (data demo).' },
+          ],
+        },
+      },
+    });
+    await tx.wallet.update({ where: { id: wallet.id }, data: { balance: { decrement: total } } });
+    await tx.walletTransaction.create({
+      data: { walletId: wallet.id, type: 'PURCHASE', amount: -total, balanceAfter: wallet.balance - total, description: `Pembayaran pesanan #${order.id} (demo)`, orderId: order.id },
+    });
+  });
+}
+
 async function main() {
-  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2 + 3 + 4)...');
+  console.log('🌱 Seeding SEAPEDIA (Level 1 + 2 + 3 + 4 + 5)...');
 
   // 1) Master peran non-admin.
   for (const name of NON_ADMIN_ROLES) {
@@ -211,6 +265,9 @@ async function main() {
 
   // 5c) Voucher & promo (Level 4).
   await seedDiscounts();
+
+  // 5d) Pesanan demo siap diambil pengemudi (Level 5).
+  await seedDemoOrder();
 
   // 6) Ulasan aplikasi contoh.
   const reviewCount = await prisma.appReview.count();

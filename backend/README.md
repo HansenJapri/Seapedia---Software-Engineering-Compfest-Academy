@@ -1,4 +1,4 @@
-# SEAPEDIA — Backend (Level 1–4)
+# SEAPEDIA — Backend (Level 1–5)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
 
@@ -6,6 +6,7 @@ API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Ac
 - **Level 2:** **toko & produk penjual (CRUD)**, katalog publik berbasis **database**, endpoint toko publik. Operasi penjual memerlukan **peran aktif "Penjual"**.
 - **Level 3:** **dompet + top-up + riwayat transaksi**, **manajemen alamat**, **keranjang satu toko**, **checkout** (subtotal + ongkir per metode + **PPN 12%** + total, pengurangan stok aman), **pesanan + riwayat status berstempel waktu**, daftar pesanan masuk penjual. Operasi pembeli memerlukan **peran aktif "Pembeli"**.
 - **Level 4:** **Voucher & Promosi** (kedaluwarsa + kuota), **diskon di checkout** (dipotong **sebelum PPN**), endpoint **admin** buat/lihat diskon, penjual **memproses pesanan** (Sedang Dikemas → Menunggu Pengirim), **laporan** pengeluaran pembeli & pendapatan penjual.
+- **Level 5:** **alur Pengemudi** — cari pekerjaan (hanya pesanan **Menunggu Pengirim**), **ambil** (→ Sedang Dikirim, anti double-take), **konfirmasi selesai** (→ Pesanan Selesai), dashboard **penghasilan** (80% ongkir), riwayat. Pembeli & Penjual melacak pengemudi + timeline. Operasi memerlukan **peran aktif "Pengemudi"**.
 
 ## Tech Stack
 
@@ -147,6 +148,22 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 > Endpoint `/api/admin/*` menolak **403** bila bukan akun Admin. Memproses pesanan milik toko lain
 > → **404** (anti-IDOR); pemrosesan hanya valid dari status "Sedang Dikemas".
 
+### Level 5 — Pengiriman & Pengemudi
+
+| Method | Endpoint | Akses | Keterangan |
+|--------|----------|-------|------------|
+| GET | `/api/driver/jobs` | Peran aktif **Pengemudi** | Pekerjaan tersedia (hanya "Menunggu Pengirim", belum diambil) |
+| GET | `/api/driver/jobs/:id` | Peran aktif **Pengemudi** | Detail pekerjaan (tersedia / milik sendiri) |
+| POST | `/api/driver/jobs/:id/take` | Peran aktif **Pengemudi** | Ambil → Sedang Dikirim (atomik, anti double-take) |
+| POST | `/api/driver/jobs/:id/complete` | Peran aktif **Pengemudi** | Selesai → Pesanan Selesai (+ penghasilan) |
+| GET | `/api/driver/active` · `/history` | Peran aktif **Pengemudi** | Pekerjaan aktif / riwayat selesai |
+| GET | `/api/driver/report` | Peran aktif **Pengemudi** | Penghasilan (Σ 80% ongkir pesanan selesai) |
+
+> **Anti double-take (satu pesanan satu pengemudi):** ambil pekerjaan memakai `updateMany` berkondisi
+> `status = 'Menunggu Pengirim' AND driverId IS NULL` → set `Sedang Dikirim` + `driverId`. Bila `count ≠ 1`
+> (sudah diambil / berubah), tolak **409**. Penyelesaian hanya valid dari "Sedang Dikirim" oleh pengemudi
+> penindak. Setiap perubahan dicatat di riwayat status; Pembeli & Penjual melihat pengemudi + timeline.
+
 ## Keputusan Desain (didokumentasikan)
 
 - **Admin sebagai akun terpisah** (`User.isAdmin`), di luar pool multi-peran non-admin. Pemilihan peran aktif hanya untuk Pembeli/Penjual/Pengemudi.
@@ -168,6 +185,9 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 - **Pendapatan & pengeluaran (Level 4):** pendapatan penjual = `Σ(subtotal − diskon)` pesanan **bukan
   Dikembalikan** (ongkir = bagian pengiriman, PPN = pajak, keduanya bukan pendapatan penjual); pengeluaran
   pembeli = `Σ total` pesanan bukan Dikembalikan.
+- **Penghasilan pengemudi (Level 5) — TERDOKUMENTASI:** pengemudi menerima **80% dari ongkos kirim**
+  pesanan yang berhasil **diselesaikan** (`Pesanan Selesai`); sisanya (20%) bagian platform. Dihitung &
+  disimpan (`Order.driverEarning`) saat penyelesaian. Lihat `src/constants/orders.js` (`computeDriverEarning`).
 - **Ongkos kirim (flat, terdokumentasi):** Instan Rp20.000 · Hari Berikutnya Rp12.000 · Reguler Rp8.000. SLA per metode (untuk refund otomatis) ditetapkan di Level 6.
 - **Status pesanan baku** (tidak diterjemahkan/diubah): `Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan`. Status awal setelah checkout = **Sedang Dikemas**; setiap perubahan dicatat di `OrderStatusHistory` (berstempel waktu).
 - **Uang = Integer Rupiah** di seluruh perhitungan (dompet, harga, ongkir, PPN, total) → bebas galat floating point.
@@ -191,14 +211,15 @@ backend/
 │  ├─ schema.prisma      # users, roles, user_roles, wallets(+transactions), addresses, stores,
 │  │                     #   products, carts(+items), orders(+items, +status_history),
 │  │                     #   vouchers, promos, app_reviews, sessions
-│  └─ seed.js            # peran + akun demo + toko & produk + dompet/alamat + voucher/promo + ulasan
+│  │                     #   (orders juga menyimpan driverId + driverEarning — Level 5)
+│  └─ seed.js            # + pesanan demo "Menunggu Pengirim" agar pengemudi punya pekerjaan
 └─ src/
    ├─ config/            # env, prisma (singleton), session
    ├─ middlewares/       # auth (peran aktif), error, validate
    ├─ utils/             # password (bcrypt), sanitize (escape XSS), ApiError
    ├─ constants/         # orders (status baku, metode kirim, PPN 12%, hitung total + diskon)
    ├─ validators/        # skema Zod (auth, review, store, product, wallet, address, cart, checkout, discount)
-   ├─ modules/           # auth | users | roles | products | stores | seller | buyer | discounts | admin | reviews
+   ├─ modules/           # auth | users | roles | products | stores | seller | buyer | driver | discounts | admin | reviews
    ├─ docs/openapi.js    # spesifikasi Swagger
    ├─ routes/index.js    # mount /api/*
    ├─ app.js             # perakitan Express
@@ -210,4 +231,5 @@ backend/
 **Level 1:** ✅ Otentikasi + peran aktif (server-side) · ✅ Katalog publik · ✅ Ulasan aman · ✅ Swagger.
 **Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik.
 **Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual.
-**Level 4:** ✅ Voucher & Promo (kedaluwarsa/kuota) · ✅ Diskon di checkout (sebelum PPN) · ✅ Endpoint admin buat/lihat · ✅ Penjual proses pesanan (Sedang Dikemas → Menunggu Pengirim) · ✅ Laporan pembeli & penjual · ✅ Swagger diperbarui.
+**Level 4:** ✅ Voucher & Promo (kedaluwarsa/kuota) · ✅ Diskon di checkout (sebelum PPN) · ✅ Endpoint admin buat/lihat · ✅ Penjual proses pesanan (Sedang Dikemas → Menunggu Pengirim) · ✅ Laporan pembeli & penjual.
+**Level 5:** ✅ Pekerjaan pengiriman (hanya Menunggu Pengirim) · ✅ Ambil (Sedang Dikirim, anti double-take) · ✅ Selesai (Pesanan Selesai) · ✅ Penghasilan 80% ongkir + riwayat · ✅ Pelacakan Pembeli/Penjual · ✅ Swagger diperbarui.

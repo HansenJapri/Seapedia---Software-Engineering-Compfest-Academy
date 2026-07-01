@@ -6,11 +6,12 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 4 selesai (backend + frontend).**
+> **Status saat ini: Level 5 selesai (backend + frontend).**
 > Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
 > Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
 > Level 3: dompet pembeli + top-up, alamat, keranjang satu toko, checkout (PPN 12%), pesanan + timeline status.
 > Level 4: voucher & promosi (diskon di checkout, sebelum PPN), penjual memproses pesanan, laporan pembeli & penjual.
+> Level 5: alur pengemudi — cari/ambil/selesaikan pekerjaan pengiriman, penghasilan (80% ongkir), pelacakan.
 
 ---
 
@@ -191,6 +192,28 @@ pendapatan (Penjual); halaman **Admin → Voucher & Promo** (buat + daftar).
 - **Pemrosesan pesanan:** penjual memindahkan **Sedang Dikemas → Menunggu Pengirim** (hanya pemilik, hanya
   dari status tersebut); pesanan baru tersedia bagi Pengemudi setelah ini (Level 5).
 
+## Cakupan Level 5 — Pengiriman & Pengemudi
+
+**Backend:** `Order` menyimpan `driverId` + `driverEarning`; endpoint `GET /api/driver/jobs` (hanya
+"Menunggu Pengirim"), `GET /api/driver/jobs/:id`, `POST /api/driver/jobs/:id/take` (→ Sedang Dikirim,
+atomik anti double-take), `POST /api/driver/jobs/:id/complete` (→ Pesanan Selesai + penghasilan),
+`GET /api/driver/active|history|report`. Semua butuh **peran aktif Pengemudi**.
+
+**Frontend:** **Dashboard Pengemudi** (penghasilan, pekerjaan aktif, tersedia) + **Cari pekerjaan**
+(daftar job + estimasi penghasilan), **detail pekerjaan** (ambil/selesaikan, alamat jemput→antar),
+**Riwayat**. Pembeli & Penjual melihat **nama pengemudi** + timeline pada detail pesanan.
+
+### Aturan yang didokumentasikan (Level 5)
+
+- **Pekerjaan tersedia = hanya status `Menunggu Pengirim`** yang belum diambil. Pesanan `Sedang Dikemas`
+  tidak terlihat oleh pengemudi.
+- **Satu pesanan satu pengemudi (anti double-take):** pengambilan atomik (`updateMany` berkondisi status +
+  `driverId IS NULL`); pengambilan kedua ditolak **409**.
+- **Siklus status:** `Menunggu Pengirim → Sedang Dikirim` (ambil) `→ Pesanan Selesai` (selesai); tiap
+  perubahan tercatat berstempel waktu.
+- **Penghasilan pengemudi = 80% dari ongkos kirim** pesanan yang diselesaikan (20% bagian platform),
+  disimpan saat penyelesaian.
+
 ---
 
 ## Aturan bisnis inti (lintas level)
@@ -274,6 +297,15 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 19. **Laporan**: Dashboard Pembeli menampilkan **total pengeluaran**; Dashboard Penjual menampilkan
     **pendapatan** (subtotal − diskon), penjualan kotor, & jumlah pesanan.
 
+**Level 5 (Pengemudi):**
+
+20. Masuk `pengemudi`/`Pengemudi123!` → **Dashboard Pengemudi** → **Cari pekerjaan**. Hanya pesanan
+    **Menunggu Pengirim** yang muncul (seed menyediakan satu; atau proses pesanan sebagai penjual dulu).
+21. Buka detail → **Ambil pekerjaan** (status → *Sedang Dikirim*) → **Konfirmasi selesai** (→ *Pesanan
+    Selesai*). **Penghasilan** (80% ongkir) masuk ke total di dashboard & riwayat.
+22. **Anti double-take:** dua pengemudi (mis. `pengemudi` & `multirole` sbagai Pengemudi) mengambil
+    pekerjaan sama → yang kedua ditolak. **Pelacakan:** Pembeli & Penjual melihat nama pengemudi + timeline.
+
 ---
 
 ## Struktur repositori
@@ -282,15 +314,15 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 seapedia/
 ├─ backend/          API Express + Prisma + SQLite
 │  ├─ prisma/        schema.prisma, seed.js, migrations/
-│  └─ src/           config, constants, middlewares, validators, modules
-│  │                 (auth/users/roles/products/stores/seller/buyer/discounts/admin/reviews), docs (Swagger)
+│  └─ src/           config, constants, middlewares, validators, modules (auth/users/roles/products/
+│  │                 stores/seller/buyer/driver/discounts/admin/reviews), docs (Swagger)
 ├─ frontend/         Aplikasi React + Vite + Tailwind
 │  └─ src/
 │     ├─ components/ ui/, layout/ (Navbar+keranjang), reviews/, seller/, buyer/, orders/, admin/, guard & modal
 │     ├─ context/    AuthContext (sesi & peran aktif), CartContext (badge keranjang)
 │     ├─ lib/        api (fetch+cookie), format (Rupiah), orders (status), roles, cn
-│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout, Dashboard +
-│                    dashboards/ (buyer: dompet/alamat/pesanan, seller: pesanan, admin: diskon)
+│     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout, Dashboard + dashboards/
+│                    (buyer: dompet/alamat/pesanan, seller: pesanan, driver: cari/pekerjaan/riwayat, admin: diskon)
 └─ docs/             Spesifikasi & dokumen desain
 ```
 

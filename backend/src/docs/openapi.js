@@ -11,9 +11,9 @@ module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'SEAPEDIA API',
-    version: '1.4.0-level5',
+    version: '1.5.0-level6',
     description:
-      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1–L4: pasar publik, auth & peran aktif, toko/produk, dompet & keranjang SATU TOKO, checkout (PPN 12%), diskon (Voucher/Promo), pemrosesan pesanan penjual, laporan. L5: alur Pengemudi — cari pekerjaan (hanya "Menunggu Pengirim"), ambil (→ Sedang Dikirim), konfirmasi selesai (→ Pesanan Selesai), penghasilan (80% ongkir). Otorisasi berbasis sesi cookie (httpOnly); endpoint Pembeli/Penjual/Pengemudi/Admin butuh PERAN/akun terkait.',
+      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1–L5: pasar publik, auth & peran aktif, toko/produk, dompet & keranjang SATU TOKO, checkout (PPN 12%), diskon (Voucher/Promo), pemrosesan pesanan, alur Pengemudi (penghasilan 80% ongkir). L6: pemantauan Admin, manajemen Voucher/Promo lengkap, SLA per metode + pengembalian otomatis pesanan terlambat (aman/idempoten) & simulasi "maju hari". Otorisasi berbasis sesi cookie (httpOnly); endpoint per PERAN/akun.',
   },
   servers: [{ url: `http://localhost:${env.port}`, description: 'Local development' }],
   tags: [
@@ -136,6 +136,19 @@ module.exports = {
         responses: { 201: ok('Promo dibuat'), 400: ok('Validasi'), 403: ok('Khusus Admin'), 409: ok('Kode dipakai') },
       },
     },
+    '/api/admin/vouchers/{id}': {
+      patch: { tags: ['Admin'], summary: 'Aktif/nonaktifkan voucher', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { content: { 'application/json': { example: { active: false } } } }, responses: { 200: ok('Diperbarui'), 404: ok('Tidak ada') } },
+      delete: { tags: ['Admin'], summary: 'Hapus voucher', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Dihapus'), 404: ok('Tidak ada') } },
+    },
+    '/api/admin/promos/{id}': {
+      patch: { tags: ['Admin'], summary: 'Aktif/nonaktifkan promo', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { content: { 'application/json': { example: { active: false } } } }, responses: { 200: ok('Diperbarui'), 404: ok('Tidak ada') } },
+      delete: { tags: ['Admin'], summary: 'Hapus promo', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: ok('Dihapus'), 404: ok('Tidak ada') } },
+    },
+    '/api/admin/monitoring': { get: { tags: ['Admin'], summary: 'Pemantauan pasar: counts, pesanan per status, pesanan terlambat, toko/pengguna, sim', responses: { 200: ok('Data pemantauan'), 403: ok('Khusus Admin') } } },
+    '/api/admin/simulate': { get: { tags: ['Admin'], summary: 'Status simulasi waktu (offset + SLA)', responses: { 200: ok('Sim state') } } },
+    '/api/admin/simulate/advance-day': { post: { tags: ['Admin'], summary: 'Maju 1 hari lalu jalankan refund otomatis pesanan terlambat', responses: { 200: ok('Diproses') } } },
+    '/api/admin/simulate/run-overdue': { post: { tags: ['Admin'], summary: 'Jalankan refund otomatis pada waktu efektif saat ini', responses: { 200: ok('Diproses') } } },
+    '/api/admin/simulate/reset': { post: { tags: ['Admin'], summary: 'Reset offset simulasi waktu ke 0', responses: { 200: ok('Direset') } } },
 
     '/api/shipping-methods': { get: { tags: ['Meta'], summary: 'Metode pengiriman + tarif + tax rate', responses: { 200: ok('Daftar metode') } } },
 

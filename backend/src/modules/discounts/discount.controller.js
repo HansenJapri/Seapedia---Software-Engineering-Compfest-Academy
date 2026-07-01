@@ -40,4 +40,47 @@ async function listPromos(req, res, next) {
   }
 }
 
-module.exports = { listActive, createVoucher, listVouchers, createPromo, listPromos };
+async function setVoucherActive(req, res, next) {
+  try {
+    const data = await discountService.setVoucherActive(req.params.id, req.body.active);
+    res.json({ success: true, message: 'Voucher diperbarui.', data });
+  } catch (e) {
+    next(e);
+  }
+}
+async function deleteVoucher(req, res, next) {
+  try {
+    const data = await discountService.removeVoucher(req.params.id);
+    res.json({ success: true, message: 'Voucher dihapus.', data });
+  } catch (e) {
+    next(e);
+  }
+}
+async function setPromoActive(req, res, next) {
+  try {
+    const data = await discountService.setPromoActive(req.params.id, req.body.active);
+    res.json({ success: true, message: 'Promo diperbarui.', data });
+  } catch (e) {
+    next(e);
+  }
+}
+async function deletePromo(req, res, next) {
+  try {
+    const data = await discountService.removePromo(req.params.id);
+    res.json({ success: true, message: 'Promo dihapus.', data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+module.exports = {
+  listActive,
+  createVoucher,
+  listVouchers,
+  createPromo,
+  listPromos,
+  setVoucherActive,
+  deleteVoucher,
+  setPromoActive,
+  deletePromo,
+};

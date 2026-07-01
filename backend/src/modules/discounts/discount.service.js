@@ -118,6 +118,35 @@ async function listPromos() {
   return rows.map(toPromoDto);
 }
 
+async function setVoucherActive(id, active) {
+  const n = Number(id);
+  const existing = await prisma.voucher.findUnique({ where: { id: n } });
+  if (!existing) throw ApiError.notFound('Voucher tidak ditemukan.');
+  const v = await prisma.voucher.update({ where: { id: n }, data: { active: Boolean(active) } });
+  return toVoucherDto(v);
+}
+async function removeVoucher(id) {
+  const n = Number(id);
+  const existing = await prisma.voucher.findUnique({ where: { id: n } });
+  if (!existing) throw ApiError.notFound('Voucher tidak ditemukan.');
+  await prisma.voucher.delete({ where: { id: n } });
+  return { id: n };
+}
+async function setPromoActive(id, active) {
+  const n = Number(id);
+  const existing = await prisma.promo.findUnique({ where: { id: n } });
+  if (!existing) throw ApiError.notFound('Promo tidak ditemukan.');
+  const p = await prisma.promo.update({ where: { id: n }, data: { active: Boolean(active) } });
+  return toPromoDto(p);
+}
+async function removePromo(id) {
+  const n = Number(id);
+  const existing = await prisma.promo.findUnique({ where: { id: n } });
+  if (!existing) throw ApiError.notFound('Promo tidak ditemukan.');
+  await prisma.promo.delete({ where: { id: n } });
+  return { id: n };
+}
+
 /** Daftar diskon yang masih berlaku (untuk ditampilkan ke pengguna saat checkout). */
 async function listActiveDiscounts() {
   const now = new Date();
@@ -138,6 +167,10 @@ module.exports = {
   createPromo,
   listVouchers,
   listPromos,
+  setVoucherActive,
+  removeVoucher,
+  setPromoActive,
+  removePromo,
   listActiveDiscounts,
   toVoucherDto,
   toPromoDto,

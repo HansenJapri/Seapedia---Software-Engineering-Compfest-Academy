@@ -11,9 +11,9 @@ module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'SEAPEDIA API',
-    version: '1.5.0-level6',
+    version: '1.6.0-level7',
     description:
-      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1–L5: pasar publik, auth & peran aktif, toko/produk, dompet & keranjang SATU TOKO, checkout (PPN 12%), diskon (Voucher/Promo), pemrosesan pesanan, alur Pengemudi (penghasilan 80% ongkir). L6: pemantauan Admin, manajemen Voucher/Promo lengkap, SLA per metode + pengembalian otomatis pesanan terlambat (aman/idempoten) & simulasi "maju hari". Otorisasi berbasis sesi cookie (httpOnly); endpoint per PERAN/akun.',
+      'API marketplace multi-peran SEAPEDIA (COMPFEST 18). L1–L6: pasar publik, auth & peran aktif, toko/produk, dompet & keranjang SATU TOKO, checkout (PPN 12%), diskon (Voucher/Promo), pemrosesan pesanan, alur Pengemudi (80% ongkir), pemantauan Admin + refund otomatis (SLA) + simulasi waktu. L7: penguatan keamanan — anti SQLi (Prisma), anti XSS (escape+React), validasi Zod, sesi httpOnly + kedaluwarsa terdokumentasi, RBAC server-side & anti-IDOR, header keamanan. Otorisasi berbasis sesi cookie (httpOnly); endpoint per PERAN/akun. Catatan keamanan: docs/SECURITY.md.',
   },
   servers: [{ url: `http://localhost:${env.port}`, description: 'Local development' }],
   tags: [

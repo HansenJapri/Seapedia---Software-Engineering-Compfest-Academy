@@ -36,6 +36,16 @@ const SHIPPING_METHOD_CODES = Object.keys(SHIPPING_METHODS);
 const TAX_RATE = 0.12;
 
 /**
+ * Penghasilan pengemudi (Level 5) — TERDOKUMENTASI:
+ * pengemudi menerima 80% dari ongkos kirim pesanan yang berhasil diselesaikan;
+ * sisanya (20%) dianggap bagian platform. Dihitung saat status "Pesanan Selesai".
+ */
+const DRIVER_EARNING_RATE = 0.8;
+function computeDriverEarning(shippingCost) {
+  return Math.round(shippingCost * DRIVER_EARNING_RATE);
+}
+
+/**
  * Perhitungan biaya pesanan (Level 3 + diskon Level 4).
  *
  * POSISI DISKON vs PPN (terdokumentasi & konsisten):
@@ -59,4 +69,6 @@ module.exports = {
   SHIPPING_METHOD_CODES,
   TAX_RATE,
   computeOrderTotals,
+  DRIVER_EARNING_RATE,
+  computeDriverEarning,
 };

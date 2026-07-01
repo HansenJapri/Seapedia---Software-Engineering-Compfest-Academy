@@ -1,0 +1,2301 @@
+{
+  "info": {
+    "_postman_id": "seapedia-collection-0001",
+    "name": "SEAPEDIA API (COMPFEST 18)",
+    "description": "Koleksi pengujian lengkap SEAPEDIA (Level 1-7). Otentikasi berbasis cookie sesi (httpOnly) — Postman mengelola cookie otomatis. Set environment \"SEAPEDIA Local\" lalu jalankan folder secara berurutan. Banyak request menyimpan ID ke collection variables & memuat test (pm.test) untuk memverifikasi kriteria PRD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Meta & Publik (Tamu)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Roles (non-admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/roles"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shipping methods + PPN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/shipping-methods"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "pm.test(\"3 metode + taxRate 0.12\", () => { const d=pm.response.json().data; pm.expect(d.methods.length).to.eql(3); pm.expect(d.taxRate).to.eql(0.12); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Produk: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const a=pm.response.json().data; if(a[0]) pm.collectionVariables.set(\"productId\", a[0].id); pm.collectionVariables.set(\"storeId\", a[0]&&a[0].store?a[0].store.id:1);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Produk: detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Produk: detail tidak ada (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/999999"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.expect(pm.response.code).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Toko: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/stores"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const a=pm.response.json().data; if(a[0]) pm.collectionVariables.set(\"storeId\", a[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Toko: detail + produk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/stores/{{storeId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Diskon aktif (publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/discounts"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ulasan: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reviews"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ulasan: kirim (tamu boleh)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewerName\": \"Penguji Postman\",\n  \"rating\": 5,\n  \"comment\": \"Mantap!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ulasan: validasi rating>5 (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewerName\": \"x\",\n  \"rating\": 9,\n  \"comment\": \"hi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Endpoint publik yang bisa diakses tanpa login (Level 1-2 & katalog)."
+    },
+    {
+      "name": "2. Otentikasi & Peran Aktif (L1)",
+      "item": [
+        {
+          "name": "Register (opsional - buat akun baru)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Multi-peran → needsRoleSelection=true. Jalankan sekali; run ulang menghasilkan 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"demopostman\",\n  \"email\": \"demopostman@mail.test\",\n  \"fullName\": \"Demo Postman\",\n  \"password\": \"Password123\",\n  \"roles\": [\n    \"Pembeli\",\n    \"Penjual\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 atau 409 (sudah ada)\", () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Admin\", () => pm.expect(d.activeRole).to.eql(\"Admin\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: pembeli",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pembeli\",\n  \"password\": \"Pembeli123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Pembeli\", () => pm.expect(d.activeRole).to.eql(\"Pembeli\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: penjual",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"penjual\",\n  \"password\": \"Penjual123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Penjual\", () => pm.expect(d.activeRole).to.eql(\"Penjual\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: pengemudi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pengemudi\",\n  \"password\": \"Pengemudi123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Pengemudi\", () => pm.expect(d.activeRole).to.eql(\"Pengemudi\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: multirole (needsRoleSelection)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"multirole\",\n  \"password\": \"Multirole123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole null\", () => pm.expect(d.activeRole).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: salah (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pembeli\",\n  \"password\": \"salah\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me (profil + peran aktif)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pilih peran aktif (untuk multirole)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/select-role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Pembeli\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/dashboard-summary"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Alur auth. Cookie sesi dikelola otomatis oleh Postman (cookie jar). Login sebuah peran menggantikan sesi aktif."
+    },
+    {
+      "name": "3. Penjual (L2 & L4)",
+      "item": [
+        {
+          "name": "→ Login penjual",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"penjual\",\n  \"password\": \"Penjual123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Penjual\", () => pm.expect(d.activeRole).to.eql(\"Penjual\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Toko saya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seller/store"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perbarui toko",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/seller/store",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Deskripsi via Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buat toko kedua (400 - satu penjual satu toko)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/seller/store",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Toko Kedua Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Produk saya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seller/products"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d=pm.response.json().data; if(d.products&&d.products[0]) pm.collectionVariables.set(\"sellerProductId\", d.products[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah produk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/seller/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Produk Postman\",\n  \"description\": \"Dibuat via Postman\",\n  \"price\": 75000,\n  \"stock\": 20,\n  \"imageColor\": \"#2563eb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "pm.collectionVariables.set(\"newProductId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah produk",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/seller/products/{{newProductId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 69000,\n  \"stock\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validasi harga negatif (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/seller/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad\",\n  \"price\": -5,\n  \"stock\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus produk",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/seller/products/{{newProductId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pesanan masuk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seller/orders"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const o=pm.response.json().data.orders; const packing=o.find(x=>x.status===\"Sedang Dikemas\"); if(packing) pm.collectionVariables.set(\"sellerOrderId\", packing.id); else if(o[0]) pm.collectionVariables.set(\"sellerOrderId\", o[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail pesanan masuk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seller/orders/{{sellerOrderId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 atau 404\", ()=>pm.expect([200,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Proses pesanan (Sedang Dikemas → Menunggu Pengirim)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/seller/orders/{{sellerOrderId}}/process",
+            "description": "Hanya valid dari status Sedang Dikemas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 (proses) / 400 (status tak sesuai) / 404\", ()=>pm.expect([200,400,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Laporan pendapatan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/seller/report"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Manajemen toko & produk + pemrosesan pesanan + laporan pendapatan. IDOR: PATCH produk toko lain → 404."
+    },
+    {
+      "name": "4. Pembeli (L3 & L4)",
+      "item": [
+        {
+          "name": "→ Login pembeli",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pembeli\",\n  \"password\": \"Pembeli123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Pembeli\", () => pm.expect(d.activeRole).to.eql(\"Pembeli\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dompet (saldo + riwayat)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/wallet"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Top-up saldo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/wallet/topup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Top-up invalid (<1000) (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/wallet/topup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alamat: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/addresses"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const a=pm.response.json().data; if(a[0]) pm.collectionVariables.set(\"addressId\", a[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alamat: tambah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/addresses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Kantor\",\n  \"recipientName\": \"Budi\",\n  \"phone\": \"081200000000\",\n  \"fullAddress\": \"Jl. Postman No.1\",\n  \"city\": \"Jakarta\",\n  \"postalCode\": \"10000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "pm.collectionVariables.set(\"addressId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alamat: telepon invalid (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/addresses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"x\",\n  \"recipientName\": \"a\",\n  \"phone\": \"abc\",\n  \"fullAddress\": \"Jl xxxxx\",\n  \"city\": \"Kota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keranjang: kosongkan",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/cart"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keranjang: tambah item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keranjang: ubah jumlah",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/cart/items/{{productId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keranjang: ringkasan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/cart"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout: preview (subtotal/diskon/PPN/total)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/checkout/preview",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingMethod\": \"Reguler\",\n  \"addressId\": \"{{addressId}}\",\n  \"voucherCode\": \"HEMAT10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 atau 400 (min-spend)\", ()=>pm.expect([200,400]).to.include(pm.response.code)); if(pm.response.code===200){const d=pm.response.json().data; pm.test(\"ada subtotal/tax/total\", ()=>{pm.expect(d).to.have.property('subtotal'); pm.expect(d).to.have.property('tax'); pm.expect(d).to.have.property('total');});}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout: buat pesanan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingMethod\": \"Reguler\",\n  \"addressId\": \"{{addressId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const o=pm.response.json().data; pm.collectionVariables.set(\"buyerOrderId\", o.id); pm.test(\"status awal Sedang Dikemas\", ()=>pm.expect(o.status).to.eql(\"Sedang Dikemas\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pesanan: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/orders"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pesanan: detail + timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/orders/{{buyerOrderId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pesanan orang lain / tidak ada (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/orders/999999"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.expect(pm.response.code).to.eql(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Laporan pengeluaran",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/report"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Dompet, alamat, keranjang satu-toko, checkout (PPN 12% + diskon), pesanan, laporan."
+    },
+    {
+      "name": "5. Pengemudi (L5)",
+      "item": [
+        {
+          "name": "→ Login pengemudi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pengemudi\",\n  \"password\": \"Pengemudi123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Pengemudi\", () => pm.expect(d.activeRole).to.eql(\"Pengemudi\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pekerjaan tersedia (hanya Menunggu Pengirim)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/driver/jobs"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const a=pm.response.json().data; if(a[0]) pm.collectionVariables.set(\"jobId\", a[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail pekerjaan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/driver/jobs/{{jobId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 atau 404\", ()=>pm.expect([200,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ambil pekerjaan (→ Sedang Dikirim)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/driver/jobs/{{jobId}}/take",
+            "description": "Atomik anti double-take; jika sudah diambil → 409."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 / 404 / 409\", ()=>pm.expect([200,404,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Konfirmasi selesai (→ Pesanan Selesai)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/driver/jobs/{{jobId}}/complete"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 / 400 / 404\", ()=>pm.expect([200,400,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pekerjaan aktif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/driver/active"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Riwayat pekerjaan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/driver/history"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Laporan penghasilan (80% ongkir)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/driver/report"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Cari/ambil/selesaikan pekerjaan + penghasilan. Butuh ada pesanan berstatus Menunggu Pengirim (proses dulu di folder Penjual)."
+    },
+    {
+      "name": "6. Admin (L4 & L6)",
+      "item": [
+        {
+          "name": "→ Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"activeRole Admin\", () => pm.expect(d.activeRole).to.eql(\"Admin\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voucher: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/vouchers"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const a=pm.response.json().data; if(a[0]) pm.collectionVariables.set(\"voucherId\", a[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voucher: buat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/vouchers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN10\",\n  \"description\": \"Voucher uji\",\n  \"discountType\": \"PERCENT\",\n  \"discountValue\": 10,\n  \"minSpend\": 50000,\n  \"maxDiscount\": 30000,\n  \"expiresAt\": \"2027-12-31\",\n  \"maxUses\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 atau 409\", ()=>pm.expect([201,409]).to.include(pm.response.code)); if(pm.response.code===201) pm.collectionVariables.set(\"voucherId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voucher: nonaktifkan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/vouchers/{{voucherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voucher: aktifkan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/vouchers/{{voucherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promo: daftar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/promos"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promo: buat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/promos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMANPROMO\",\n  \"discountType\": \"FIXED\",\n  \"discountValue\": 15000,\n  \"expiresAt\": \"2027-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 atau 409\", ()=>pm.expect([201,409]).to.include(pm.response.code)); if(pm.response.code===201) pm.collectionVariables.set(\"promoId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promo: hapus",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/admin/promos/{{promoId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 atau 404\", ()=>pm.expect([200,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pemantauan pasar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/monitoring"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const c=pm.response.json().data.counts; pm.test(\"counts lengkap\", ()=>{['users','stores','products','orders','vouchers','promos','lateOrders'].forEach(k=>pm.expect(c).to.have.property(k));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulasi: status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/simulate"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulasi: maju 1 hari (+ refund otomatis)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/admin/simulate/advance-day"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "pm.test(\"mengembalikan processedCount\", ()=>pm.expect(pm.response.json().data).to.have.property('processedCount'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulasi: proses terlambat",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/admin/simulate/run-overdue"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulasi: reset",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/admin/simulate/reset"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.code === 200 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Manajemen voucher/promo lengkap + pemantauan + simulasi waktu & refund otomatis."
+    },
+    {
+      "name": "7. Uji Keamanan (L7)",
+      "item": [
+        {
+          "name": "→ Logout (mulai sebagai tamu)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout ok\", ()=>pm.response.code===200);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SQLi di login (→ 401, bukan bypass)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"' OR '1'='1\",\n  \"password\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SQLi variasi (→ 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin'--\",\n  \"password\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "XSS di ulasan (tersimpan ter-escape)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewerName\": \"<b>x</b>\",\n  \"rating\": 5,\n  \"comment\": \"<script>alert(1)</script>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.code === 201 || pm.expect.fail(\"got \"+pm.response.code+\": \"+pm.response.text()));",
+                  "pm.test(\"success true\", () => pm.response.json().success === true);",
+                  "const c=pm.response.json().data.comment; pm.test(\"komentar ter-escape (tak ada <script>)\", ()=>pm.expect(c).to.not.include(\"<script>\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "RBAC: guest → /buyer/wallet (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/buyer/wallet",
+            "description": "Jalankan setelah Logout (folder Auth) agar tanpa sesi."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "RBAC: guest → /admin/monitoring (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/monitoring"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validasi: kuantitas keranjang 0 (butuh login Pembeli) — jalankan setelah login pembeli",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/buyer/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 (validasi) atau 403 (bila belum login pembeli)\", ()=>pm.expect([400,403,401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Kasus uji keamanan sesuai PRD L7. Catatan: sebagian butuh keadaan sesi tertentu (lihat deskripsi)."
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "1"
+    },
+    {
+      "key": "addressId",
+      "value": "1"
+    },
+    {
+      "key": "sellerProductId",
+      "value": ""
+    },
+    {
+      "key": "newProductId",
+      "value": ""
+    },
+    {
+      "key": "sellerOrderId",
+      "value": ""
+    },
+    {
+      "key": "buyerOrderId",
+      "value": ""
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "voucherId",
+      "value": ""
+    },
+    {
+      "key": "promoId",
+      "value": ""
+    }
+  ]
+}

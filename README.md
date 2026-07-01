@@ -256,7 +256,9 @@ kasus uji ada di **[`docs/SECURITY.md`](docs/SECURITY.md)**. Ringkas:
   (`middlewares/security.js`); `x-powered-by` dimatikan; CORS dikunci ke origin frontend.
 
 > **Data demo & dokumentasi final:** akun semua peran di-seed (lihat tabel di atas), dokumentasi API
-> interaktif di `/api/docs` (Swagger/OpenAPI), dan panduan uji end-to-end (langkah 1–25) di bawah.
+> interaktif di `/api/docs` (Swagger/OpenAPI), **Postman Collection + Environment** di
+> [`postman/`](postman/) (81 request berisi test — jalankan `npx newman run` untuk verifikasi otomatis),
+> dan panduan uji end-to-end (langkah 1–28) di bawah.
 
 ---
 

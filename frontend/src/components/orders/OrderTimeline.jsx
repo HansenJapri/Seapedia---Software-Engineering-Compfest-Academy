@@ -2,8 +2,10 @@ import { formatDateTime } from '../../lib/format.js';
 import { ORDER_FLOW } from '../../lib/orders.js';
 
 /**
- * Timeline status pesanan + stempel waktu. Menampilkan riwayat aktual (statusHistory)
- * bila ada; bila status "Dikembalikan", ditandai khusus.
+ * Timeline status pesanan + stempel waktu.
+ * - Pesanan berjalan/selesai: tampilkan alur kanonik (dengan langkah "Menunggu" yang belum tercapai).
+ * - Pesanan "Dikembalikan": tampilkan JALUR NYATA yang benar-benar dilalui (dari riwayat status),
+ *   sehingga status perantara seperti Menunggu Pengirim / Sedang Dikirim tetap terlihat.
  */
 export default function OrderTimeline({ statusHistory = [], currentStatus }) {
   const returned = currentStatus === 'Dikembalikan';
@@ -14,7 +16,16 @@ export default function OrderTimeline({ statusHistory = [], currentStatus }) {
     if (!reached.has(h.status)) reached.set(h.status, h.createdAt);
   }
 
-  const steps = returned ? [...ORDER_FLOW.slice(0, 1), 'Dikembalikan'] : ORDER_FLOW;
+  let steps;
+  if (returned) {
+    // Urutan status unik sesuai riwayat aktual (mis. Sedang Dikemas > Menunggu Pengirim > ... > Dikembalikan).
+    steps = [];
+    for (const h of statusHistory) if (!steps.includes(h.status)) steps.push(h.status);
+    if (!steps.includes('Dikembalikan')) steps.push('Dikembalikan');
+    if (steps.length === 0) steps = ['Dikembalikan'];
+  } else {
+    steps = ORDER_FLOW;
+  }
 
   return (
     <ol className="relative space-y-5 pl-6">

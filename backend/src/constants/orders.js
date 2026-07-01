@@ -46,6 +46,32 @@ function computeDriverEarning(shippingCost) {
 }
 
 /**
+ * SLA pengiriman (Level 6) — batas waktu (dalam HARI sejak pesanan dibuat) per metode.
+ * Dinyatakan dalam hari agar selaras dengan simulasi "maju hari". Terdokumentasi di README.
+ */
+const SLA_DAYS = { Instan: 1, 'Hari Berikutnya': 2, Reguler: 4 };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Status pesanan yang MASIH berjalan (dibayar, belum selesai/dikembalikan) → layak refund bila terlambat. */
+const REFUND_ELIGIBLE_STATUSES = [
+  ORDER_STATUS.PACKING,
+  ORDER_STATUS.WAITING_COURIER,
+  ORDER_STATUS.SHIPPING,
+];
+
+/** Batas waktu (ms epoch) jatuh tempo sebuah pesanan berdasarkan metode kirimnya. */
+function slaDeadlineMs(order) {
+  const days = SLA_DAYS[order.shippingMethod] ?? 4;
+  return new Date(order.createdAt).getTime() + days * DAY_MS;
+}
+
+/** Apakah pesanan terlambat pada waktu efektif tertentu (sudah lewat SLA & masih berjalan). */
+function isOrderLate(order, effectiveNowMs) {
+  if (!REFUND_ELIGIBLE_STATUSES.includes(order.status)) return false;
+  return effectiveNowMs > slaDeadlineMs(order);
+}
+
+/**
  * Perhitungan biaya pesanan (Level 3 + diskon Level 4).
  *
  * POSISI DISKON vs PPN (terdokumentasi & konsisten):
@@ -71,4 +97,9 @@ module.exports = {
   computeOrderTotals,
   DRIVER_EARNING_RATE,
   computeDriverEarning,
+  SLA_DAYS,
+  DAY_MS,
+  REFUND_ELIGIBLE_STATUSES,
+  slaDeadlineMs,
+  isOrderLate,
 };

@@ -284,6 +284,16 @@ model Promo {
   @@map("promos")
 }
 
+/// Pengaturan sistem sederhana (key/value). Level 6 memakainya untuk menyimpan
+/// offset "simulasi waktu" (jumlah hari yang dimajukan) agar SLA/keterlambatan bisa diuji.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
 /// Penyimpanan sesi (dipakai oleh @quixo3/prisma-session-store) agar sesi bertahan
 /// walau server restart, dan tetap satu database (tanpa dependensi native tambahan).
 model Session {

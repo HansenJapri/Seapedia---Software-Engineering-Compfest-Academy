@@ -18,6 +18,7 @@ router.use('/products', require('../modules/products/product.routes'));
 router.use('/stores', require('../modules/stores/store.routes'));
 router.use('/seller', require('../modules/seller/seller.routes'));
 router.use('/buyer', require('../modules/buyer/buyer.routes'));
+router.use('/driver', require('../modules/driver/driver.routes'));
 router.use('/discounts', require('../modules/discounts/discount.routes'));
 router.use('/admin', require('../modules/admin/admin.routes'));
 router.use('/reviews', require('../modules/reviews/review.routes'));

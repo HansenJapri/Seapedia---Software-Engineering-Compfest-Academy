@@ -6,12 +6,13 @@ pengalaman pasar. Dibangun bertahap (7 level) untuk **COMPFEST 18 — Software E
 - **Backend** — Node.js + Express + express-session (cookie httpOnly) + Prisma + SQLite + bcryptjs + Zod
 - **Frontend** — React + Vite + Tailwind CSS (tema biru profesional / netral modern)
 
-> **Status saat ini: Level 5 selesai (backend + frontend).**
+> **Status saat ini: Level 6 selesai (backend + frontend).**
 > Level 1: pasar publik, otentikasi & kesadaran peran aktif, ulasan publik, fondasi UI.
 > Level 2: pengalaman penjual — toko (nama unik), CRUD produk, katalog publik berbasis database.
 > Level 3: dompet pembeli + top-up, alamat, keranjang satu toko, checkout (PPN 12%), pesanan + timeline status.
 > Level 4: voucher & promosi (diskon di checkout, sebelum PPN), penjual memproses pesanan, laporan pembeli & penjual.
 > Level 5: alur pengemudi — cari/ambil/selesaikan pekerjaan pengiriman, penghasilan (80% ongkir), pelacakan.
+> Level 6: pemantauan admin, manajemen voucher/promo lengkap, SLA + refund otomatis pesanan terlambat, simulasi maju waktu.
 
 ---
 
@@ -214,6 +215,26 @@ atomik anti double-take), `POST /api/driver/jobs/:id/complete` (→ Pesanan Sele
 - **Penghasilan pengemudi = 80% dari ongkos kirim** pesanan yang diselesaikan (20% bagian platform),
   disimpan saat penyelesaian.
 
+## Cakupan Level 6 — Pemantauan Admin & Penanganan Tunggakan
+
+**Backend:** `GET /api/admin/monitoring` (counts pengguna/toko/produk/pesanan/voucher/promo/pengiriman +
+pesanan terlambat + per-status); manajemen diskon lengkap (`PATCH`/`DELETE /api/admin/vouchers|promos/:id`);
+simulasi waktu & refund (`GET/POST /api/admin/simulate*`). Model `Setting` menyimpan offset "maju hari".
+
+**Frontend:** **Admin → Pemantauan pasar** (kartu statistik, pesanan per status, daftar pesanan terlambat,
+tombol **Maju 1 hari / Proses terlambat / Reset**), dan **Admin → Voucher & Promo** kini punya
+**aktif/nonaktif + hapus**. Efek refund terlihat di pesanan Pembeli (status *Dikembalikan*) & dompet (transaksi refund).
+
+### Aturan yang didokumentasikan (Level 6)
+
+- **SLA per metode kirim (dalam hari):** Instan **1** · Hari Berikutnya **2** · Reguler **4** (sejak pesanan dibuat).
+- **Refund otomatis** hanya untuk pesanan **berjalan & dibayar** (Sedang Dikemas/Menunggu Pengirim/Sedang
+  Dikirim) yang melewati SLA → status **Dikembalikan**, **dana `total` kembali ke dompet** (transaksi refund
+  tercatat), **stok dipulihkan**, riwayat status dicatat. **Idempoten** (cegah refund/stok/pendapatan ganda via
+  transisi status berkondisi). Pesanan Dikembalikan **tidak** dihitung sebagai pendapatan penjual.
+- **Simulasi waktu:** admin memicu **Maju 1 hari** (offset +1, lalu jalankan refund) / **Proses terlambat** /
+  **Reset** — cara mensimulasikan "hari berikutnya" tanpa menunggu waktu nyata.
+
 ---
 
 ## Aturan bisnis inti (lintas level)
@@ -306,6 +327,17 @@ Diperdalam & diaudit formal di Level 7, tetapi sudah diterapkan sejak Level 1:
 22. **Anti double-take:** dua pengemudi (mis. `pengemudi` & `multirole` sbagai Pengemudi) mengambil
     pekerjaan sama → yang kedua ditolak. **Pelacakan:** Pembeli & Penjual melihat nama pengemudi + timeline.
 
+**Level 6 (Admin & Tunggakan):**
+
+23. Masuk `admin`/`Admin123!` → **Dashboard → Buka pemantauan**: lihat counts, pesanan per status, & daftar
+    pesanan terlambat. Non-admin yang menembus `/api/admin/*` atau `/dashboard/admin/*` → **403 / diarahkan**.
+24. **Refund otomatis:** buat pesanan sebagai Pembeli (mis. metode **Instan**, SLA 1 hari), lalu di pemantauan
+    klik **Maju 1 hari** hingga melewati SLA → pesanan otomatis jadi **Dikembalikan**, dana kembali ke dompet
+    Pembeli (transaksi refund), stok dipulihkan. Klik lagi → **tidak** ada refund ganda (idempoten). **Reset**
+    untuk mengembalikan waktu.
+25. **Voucher & Promo**: **Admin → Kelola diskon** → buat, **nonaktifkan/aktifkan**, atau **hapus**; kode
+    nonaktif tidak muncul di daftar publik/checkout.
+
 ---
 
 ## Struktur repositori
@@ -322,7 +354,8 @@ seapedia/
 │     ├─ context/    AuthContext (sesi & peran aktif), CartContext (badge keranjang)
 │     ├─ lib/        api (fetch+cookie), format (Rupiah), orders (status), roles, cn
 │     └─ pages/      Home, Produk, Detail, Toko, Masuk, Daftar, Keranjang, Checkout, Dashboard + dashboards/
-│                    (buyer: dompet/alamat/pesanan, seller: pesanan, driver: cari/pekerjaan/riwayat, admin: diskon)
+│                    (buyer: dompet/alamat/pesanan, seller: pesanan, driver: cari/pekerjaan/riwayat,
+│                     admin: diskon/monitoring)
 └─ docs/             Spesifikasi & dokumen desain
 ```
 

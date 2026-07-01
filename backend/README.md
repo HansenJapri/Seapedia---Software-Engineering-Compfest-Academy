@@ -1,4 +1,4 @@
-# SEAPEDIA — Backend (Level 1–5)
+# SEAPEDIA — Backend (Level 1–6)
 
 API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Academy**.
 
@@ -7,6 +7,7 @@ API marketplace multi-peran SEAPEDIA untuk **COMPFEST 18 Software Engineering Ac
 - **Level 3:** **dompet + top-up + riwayat transaksi**, **manajemen alamat**, **keranjang satu toko**, **checkout** (subtotal + ongkir per metode + **PPN 12%** + total, pengurangan stok aman), **pesanan + riwayat status berstempel waktu**, daftar pesanan masuk penjual. Operasi pembeli memerlukan **peran aktif "Pembeli"**.
 - **Level 4:** **Voucher & Promosi** (kedaluwarsa + kuota), **diskon di checkout** (dipotong **sebelum PPN**), endpoint **admin** buat/lihat diskon, penjual **memproses pesanan** (Sedang Dikemas → Menunggu Pengirim), **laporan** pengeluaran pembeli & pendapatan penjual.
 - **Level 5:** **alur Pengemudi** — cari pekerjaan (hanya pesanan **Menunggu Pengirim**), **ambil** (→ Sedang Dikirim, anti double-take), **konfirmasi selesai** (→ Pesanan Selesai), dashboard **penghasilan** (80% ongkir), riwayat. Pembeli & Penjual melacak pengemudi + timeline. Operasi memerlukan **peran aktif "Pengemudi"**.
+- **Level 6:** **pemantauan Admin** (pengguna/toko/produk/pesanan/voucher/promo/pengiriman/pesanan terlambat), **manajemen Voucher/Promo lengkap** (buat/aktif-nonaktif/hapus), **SLA per metode kirim** + **pengembalian dana otomatis** pesanan terlambat (→ Dikembalikan, refund ke dompet, stok dipulihkan, **idempoten**), dan **simulasi "maju hari"**. Khusus akun **Admin**.
 
 ## Tech Stack
 
@@ -164,6 +165,25 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 > (sudah diambil / berubah), tolak **409**. Penyelesaian hanya valid dari "Sedang Dikirim" oleh pengemudi
 > penindak. Setiap perubahan dicatat di riwayat status; Pembeli & Penjual melihat pengemudi + timeline.
 
+### Level 6 — Admin: Pemantauan, Diskon Lengkap, Refund Otomatis
+
+| Method | Endpoint | Akses | Keterangan |
+|--------|----------|-------|------------|
+| GET | `/api/admin/monitoring` | **Admin** | Counts + pesanan per status + pesanan terlambat + toko/pengguna + sim |
+| PATCH/DELETE | `/api/admin/vouchers/:id` | **Admin** | Aktif/nonaktif / hapus voucher |
+| PATCH/DELETE | `/api/admin/promos/:id` | **Admin** | Aktif/nonaktif / hapus promo |
+| GET | `/api/admin/simulate` | **Admin** | Status simulasi (offset hari + SLA) |
+| POST | `/api/admin/simulate/advance-day` | **Admin** | Maju 1 hari + jalankan refund otomatis |
+| POST | `/api/admin/simulate/run-overdue` | **Admin** | Jalankan refund otomatis (tanpa maju hari) |
+| POST | `/api/admin/simulate/reset` | **Admin** | Reset offset ke 0 |
+
+> **SLA (dalam hari, terdokumentasi):** Instan **1** · Hari Berikutnya **2** · Reguler **4** (sejak pesanan dibuat).
+> **Refund otomatis aman & idempoten:** hanya pesanan **berjalan** (Sedang Dikemas/Menunggu Pengirim/Sedang
+> Dikirim — sudah dibayar, belum selesai/dikembalikan) yang melewati SLA. Transisi ke **Dikembalikan** memakai
+> `updateMany` berkondisi status masih eligible → bila `count ≠ 1` dilewati (**cegah refund/stok ganda**). Efek:
+> dana **`total`** kembali ke dompet Pembeli + transaksi **REFUND**, **stok dipulihkan**, riwayat status dicatat.
+> Pesanan Dikembalikan otomatis **tidak dihitung** sebagai pendapatan Penjual (laporan memfilter status ini).
+
 ## Keputusan Desain (didokumentasikan)
 
 - **Admin sebagai akun terpisah** (`User.isAdmin`), di luar pool multi-peran non-admin. Pemilihan peran aktif hanya untuk Pembeli/Penjual/Pengemudi.
@@ -188,6 +208,11 @@ Akun Admin **tidak** dibuat lewat registrasi publik. Admin disiapkan via seed (`
 - **Penghasilan pengemudi (Level 5) — TERDOKUMENTASI:** pengemudi menerima **80% dari ongkos kirim**
   pesanan yang berhasil **diselesaikan** (`Pesanan Selesai`); sisanya (20%) bagian platform. Dihitung &
   disimpan (`Order.driverEarning`) saat penyelesaian. Lihat `src/constants/orders.js` (`computeDriverEarning`).
+- **SLA & simulasi waktu (Level 6):** SLA per metode kirim (Instan 1 hari, Hari Berikutnya 2, Reguler 4).
+  "Maju hari" disimpan sebagai offset di tabel `settings` (`simOffsetDays`); waktu efektif = sekarang + offset.
+  Pemicu Admin manual (advance-day / run-overdue) menjalankan refund otomatis — memenuhi opsi "pemicu Admin".
+- **Refund otomatis idempoten:** jumlah refund = `total` yang dibayar pembeli; dijamin sekali via transisi
+  status berkondisi (anti refund/stok/pendapatan ganda). Pesanan Dikembalikan tidak jadi pendapatan penjual.
 - **Ongkos kirim (flat, terdokumentasi):** Instan Rp20.000 · Hari Berikutnya Rp12.000 · Reguler Rp8.000. SLA per metode (untuk refund otomatis) ditetapkan di Level 6.
 - **Status pesanan baku** (tidak diterjemahkan/diubah): `Sedang Dikemas → Menunggu Pengirim → Sedang Dikirim → Pesanan Selesai / Dikembalikan`. Status awal setelah checkout = **Sedang Dikemas**; setiap perubahan dicatat di `OrderStatusHistory` (berstempel waktu).
 - **Uang = Integer Rupiah** di seluruh perhitungan (dompet, harga, ongkir, PPN, total) → bebas galat floating point.
@@ -210,7 +235,7 @@ backend/
 ├─ prisma/
 │  ├─ schema.prisma      # users, roles, user_roles, wallets(+transactions), addresses, stores,
 │  │                     #   products, carts(+items), orders(+items, +status_history),
-│  │                     #   vouchers, promos, app_reviews, sessions
+│  │                     #   vouchers, promos, settings (offset simulasi), app_reviews, sessions
 │  │                     #   (orders juga menyimpan driverId + driverEarning — Level 5)
 │  └─ seed.js            # + pesanan demo "Menunggu Pengirim" agar pengemudi punya pekerjaan
 └─ src/
@@ -232,4 +257,5 @@ backend/
 **Level 2:** ✅ Toko (CRUD, nama unik) · ✅ Produk (CRUD, scoped pemilik, IDOR-safe) · ✅ Katalog publik dari DB · ✅ Endpoint toko publik.
 **Level 3:** ✅ Dompet + top-up + riwayat · ✅ Alamat (CRUD) · ✅ Keranjang satu toko · ✅ Checkout (PPN 12%, stok aman, saldo) · ✅ Pesanan + riwayat status · ✅ Pesanan masuk penjual.
 **Level 4:** ✅ Voucher & Promo (kedaluwarsa/kuota) · ✅ Diskon di checkout (sebelum PPN) · ✅ Endpoint admin buat/lihat · ✅ Penjual proses pesanan (Sedang Dikemas → Menunggu Pengirim) · ✅ Laporan pembeli & penjual.
-**Level 5:** ✅ Pekerjaan pengiriman (hanya Menunggu Pengirim) · ✅ Ambil (Sedang Dikirim, anti double-take) · ✅ Selesai (Pesanan Selesai) · ✅ Penghasilan 80% ongkir + riwayat · ✅ Pelacakan Pembeli/Penjual · ✅ Swagger diperbarui.
+**Level 5:** ✅ Pekerjaan pengiriman (hanya Menunggu Pengirim) · ✅ Ambil (Sedang Dikirim, anti double-take) · ✅ Selesai (Pesanan Selesai) · ✅ Penghasilan 80% ongkir + riwayat · ✅ Pelacakan Pembeli/Penjual.
+**Level 6:** ✅ Pemantauan Admin · ✅ Voucher/Promo lengkap (aktif-nonaktif/hapus) · ✅ SLA per metode · ✅ Refund otomatis idempoten (dompet+stok+status) · ✅ Simulasi maju hari · ✅ Swagger diperbarui.

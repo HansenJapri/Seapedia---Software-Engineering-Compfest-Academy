@@ -26,6 +26,7 @@ import DriverJobDetailPage from './pages/dashboards/driver/DriverJobDetailPage.j
 import DriverHistoryPage from './pages/dashboards/driver/DriverHistoryPage.jsx';
 import AdminDashboard from './pages/dashboards/AdminDashboard.jsx';
 import AdminDiscountsPage from './pages/dashboards/admin/AdminDiscountsPage.jsx';
+import AdminMonitoringPage from './pages/dashboards/admin/AdminMonitoringPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -178,6 +179,14 @@ export default function App() {
             element={
               <ProtectedRoute admin>
                 <AdminDiscountsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin/monitoring"
+            element={
+              <ProtectedRoute admin>
+                <AdminMonitoringPage />
               </ProtectedRoute>
             }
           />

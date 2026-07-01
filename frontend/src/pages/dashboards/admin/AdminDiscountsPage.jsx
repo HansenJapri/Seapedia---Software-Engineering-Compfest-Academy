@@ -38,6 +38,25 @@ export default function AdminDiscountsPage() {
     load();
   }
 
+  async function toggleActive(kind, id, active) {
+    setError('');
+    try {
+      await api.patch(`/admin/${kind === 'voucher' ? 'vouchers' : 'promos'}/${id}`, { active });
+      load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  async function remove(kind, id) {
+    setError('');
+    try {
+      await api.del(`/admin/${kind === 'voucher' ? 'vouchers' : 'promos'}/${id}`);
+      load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   if (loading) return <Spinner fullPage label="Memuat diskon…" />;
 
   return (
@@ -62,7 +81,7 @@ export default function AdminDiscountsPage() {
           <h2 className="text-lg font-bold text-slate-900">Voucher ({vouchers.length})</h2>
           <Button size="sm" onClick={() => setCreating('voucher')}>+ Voucher</Button>
         </div>
-        <DiscountTable rows={vouchers} kind="voucher" />
+        <DiscountTable rows={vouchers} kind="voucher" onToggle={toggleActive} onDelete={remove} />
       </section>
 
       {/* Promo */}
@@ -71,7 +90,7 @@ export default function AdminDiscountsPage() {
           <h2 className="text-lg font-bold text-slate-900">Promo ({promos.length})</h2>
           <Button size="sm" onClick={() => setCreating('promo')}>+ Promo</Button>
         </div>
-        <DiscountTable rows={promos} kind="promo" />
+        <DiscountTable rows={promos} kind="promo" onToggle={toggleActive} onDelete={remove} />
       </section>
 
       <Modal
@@ -86,7 +105,7 @@ export default function AdminDiscountsPage() {
   );
 }
 
-function DiscountTable({ rows, kind }) {
+function DiscountTable({ rows, kind, onToggle, onDelete }) {
   if (rows.length === 0) {
     return <Card className="mt-3 p-6 text-center text-sm text-slate-500">Belum ada {kind}.</Card>;
   }
@@ -101,6 +120,7 @@ function DiscountTable({ rows, kind }) {
             <th className="px-4 py-3">Kedaluwarsa</th>
             {kind === 'voucher' && <th className="px-4 py-3">Pemakaian</th>}
             <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3 text-right">Aksi</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -134,6 +154,22 @@ function DiscountTable({ rows, kind }) {
                   ) : (
                     <Badge tone="slate">Nonaktif</Badge>
                   )}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => onToggle(kind, d.id, !d.active)}
+                      className="text-xs font-medium text-brand-700 hover:underline"
+                    >
+                      {d.active ? 'Nonaktifkan' : 'Aktifkan'}
+                    </button>
+                    <button
+                      onClick={() => onDelete(kind, d.id)}
+                      className="text-xs font-medium text-rose-600 hover:underline"
+                    >
+                      Hapus
+                    </button>
+                  </div>
                 </td>
               </tr>
             );

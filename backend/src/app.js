@@ -6,6 +6,7 @@ const swaggerUi = require('swagger-ui-express');
 const env = require('./config/env');
 const buildSessionMiddleware = require('./config/session');
 const { attachUser } = require('./middlewares/auth');
+const { securityHeaders } = require('./middlewares/security');
 const { notFoundHandler, errorHandler } = require('./middlewares/error');
 const apiRoutes = require('./routes');
 const openapiSpec = require('./docs/openapi');
@@ -14,6 +15,9 @@ function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+
+  // Header keamanan HTTP dasar (Level 7) pada semua respons.
+  app.use(securityHeaders);
 
   // CORS dengan kredensial agar cookie sesi terkirim dari frontend (Vite).
   app.use(cors({ origin: env.clientOrigin, credentials: true }));
